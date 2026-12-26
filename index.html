@@ -18,10 +18,10 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" referrerpolicy="no-referrer">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js" integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-  <link rel="stylesheet" href="styles.css?v=20261226a">
-  <script src="app-config.js?v=20261226a"></script>
-  <script src="iasj_data.js?v=20261226a"></script>
-  <script src="predatory_data.js?v=20261226a"></script>
+  <link rel="stylesheet" href="styles.css?v=20261226b">
+  <script src="app-config.js?v=20261226b"></script>
+  <script src="iasj_data.js?v=20261226b"></script>
+  <script src="predatory_data.js?v=20261226b"></script>
 </head>
 <body class="text-slate-800 antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen">
 
@@ -83,46 +83,26 @@
       <!-- شريط علوي زخرفي فارغ من النصوص -->
       <div class="hero-gradient rounded-t-3xl h-2.5" aria-hidden="true"></div>
 
-      <!-- محتوى نموذج البحث -->
-      <div class="p-5 sm:p-7 space-y-5">
+      <!-- محتوى نموذج البحث الموحد -->
+      <div class="p-5 sm:p-7 space-y-4">
 
-        <!-- أزرار اختيار طريقة البحث -->
-        <div role="tablist" aria-label="طرق البحث" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <button type="button" role="tab" id="tab-mode-auto" data-mode="auto" aria-selected="true" class="mode-tab flex items-center justify-center gap-2 px-3.5 py-3 rounded-2xl border text-xs sm:text-sm font-bold cursor-pointer">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <span>اسم المجلة / بحث ذكي</span>
-          </button>
-          <button type="button" role="tab" id="tab-mode-issn" data-mode="issn" aria-selected="false" class="mode-tab flex items-center justify-center gap-2 px-3.5 py-3 rounded-2xl border text-xs sm:text-sm font-bold cursor-pointer">
-            <i class="fa-solid fa-barcode"></i>
-            <span>البحث برقم ISSN</span>
-          </button>
-          <button type="button" role="tab" id="tab-mode-publisher" data-mode="publisher" aria-selected="false" class="mode-tab flex items-center justify-center gap-2 px-3.5 py-3 rounded-2xl border text-xs sm:text-sm font-bold cursor-pointer">
-            <i class="fa-solid fa-building-columns"></i>
-            <span>فحص دار النشر</span>
-          </button>
-          <button type="button" role="tab" id="tab-mode-iasj" data-mode="iasj" aria-selected="false" class="mode-tab flex items-center justify-center gap-2 px-3.5 py-3 rounded-2xl border text-xs sm:text-sm font-bold cursor-pointer">
-            <i class="fa-solid fa-landmark"></i>
-            <span>المجلات العراقية (IASJ)</span>
-          </button>
-        </div>
-
-        <!-- نموذج البحث الرئيسي (للأوضاع auto / issn / publisher) -->
+        <!-- نموذج البحث الذكي الموحد (يقبل اسم المجلة أو دار النشر أو رقم ISSN تلقائياً) -->
         <form id="journal-search-form" novalidate class="space-y-3">
           <div class="flex flex-col sm:flex-row items-stretch gap-3">
             <div class="relative flex-1" id="search-input-wrapper">
-              <i id="search-input-icon" class="fa-solid fa-book-open absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none"></i>
+              <i id="search-input-icon" class="fa-solid fa-magnifying-glass absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none"></i>
               <input type="text"
                      id="journal-query-input"
                      autocomplete="off"
                      maxlength="200"
-                     placeholder="أدخل اسم المجلة (إنجليزي أو عربي) أو رقم ISSN مثل: Sustainable Cities and Society أو 2210-6707..."
-                     class="w-full h-[52px] bg-slate-50 hover:bg-white focus:bg-white border-2 border-slate-300 focus:border-primary-600 focus:ring-4 focus:ring-primary-500/15 rounded-2xl pr-11 pl-11 text-sm sm:text-base font-semibold text-slate-800 placeholder-slate-400 outline-none transition">
+                     placeholder="أدخل اسم المجلة (عربي أو إنجليزي)، أو اسم دار النشر، أو رقم ISSN..."
+                     class="w-full h-[54px] bg-slate-50 hover:bg-white focus:bg-white border-2 border-slate-300 focus:border-primary-600 focus:ring-4 focus:ring-primary-500/15 rounded-2xl pr-11 pl-11 text-sm sm:text-base font-semibold text-slate-800 placeholder-slate-400 outline-none transition">
               <button type="button" id="btn-clear-input" data-action="clear-input" title="مسح" aria-label="مسح النص" class="hidden absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition">
                 <i class="fa-solid fa-xmark"></i>
               </button>
 
               <!-- قائمة الإكمال التلقائي للمجلات العراقية (IASJ Autocomplete) -->
-              <div id="iasj-autocomplete-dropdown" class="hidden absolute right-0 left-0 top-[56px] z-50 bg-white border-2 border-emerald-400 rounded-2xl shadow-2xl overflow-hidden">
+              <div id="iasj-autocomplete-dropdown" class="hidden absolute right-0 left-0 top-[58px] z-50 bg-white border-2 border-emerald-400 rounded-2xl shadow-2xl overflow-hidden">
                 <div class="px-4 py-2 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between text-[11px] font-bold text-emerald-900">
                   <span class="flex items-center gap-1.5">
                     <i class="fa-solid fa-landmark text-emerald-600"></i>
@@ -134,10 +114,16 @@
               </div>
             </div>
 
-            <button type="submit" id="btn-run-check" class="h-[52px] px-7 sm:px-9 rounded-2xl bg-primary-800 hover:bg-primary-900 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-primary-900/25 transition active:scale-95 flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+            <button type="submit" id="btn-run-check" class="h-[54px] px-7 sm:px-9 rounded-2xl bg-primary-800 hover:bg-primary-900 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-primary-900/25 transition active:scale-95 flex items-center justify-center gap-2 shrink-0 cursor-pointer">
               <i class="fa-solid fa-shield-halved text-sky-300"></i>
               <span>فحص الرصانة الآن</span>
             </button>
+          </div>
+
+          <!-- شارة الكشف الذكي التلقائي أثناء الكتابة (مثل ISSN) -->
+          <div id="smart-detect-badge" class="hidden inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-bold">
+            <i class="fa-solid fa-wand-magic-sparkles text-sky-600 text-[11px]"></i>
+            <span id="smart-detect-text"></span>
           </div>
 
           <!-- شارة المجلة العراقية المختارة تلقائياً -->
@@ -167,21 +153,29 @@
             </div>
           </div>
 
-          <!-- أمثلة سريعة لتسهيل الاستخدام -->
-          <div class="flex flex-wrap items-center gap-2 pt-1 text-xs text-slate-500">
-            <span class="font-bold text-slate-600 flex items-center gap-1">
-              <i class="fa-solid fa-bolt text-amber-500"></i> أمثلة سريعة:
-            </span>
-            <button type="button" data-example="Sustainable Cities and Society" data-example-mode="auto" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-primary-50 hover:text-primary-800 border border-slate-200 font-semibold transition">Sustainable Cities and Society</button>
-            <button type="button" data-example="2078-8665" data-example-mode="issn" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-primary-50 hover:text-primary-800 border border-slate-200 font-mono font-semibold transition">ISSN: 2078-8665</button>
-            <button type="button" data-example="مجلة بغداد للعلوم" data-example-mode="auto" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 border border-slate-200 font-semibold transition">مجلة بغداد للعلوم</button>
-            <button type="button" data-example="Acta Innovations" data-example-mode="auto" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 hover:text-amber-800 border border-slate-200 font-semibold transition">Acta Innovations (متوقفة)</button>
-            <button type="button" data-example="Elsevier" data-example-mode="publisher" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-primary-50 hover:text-primary-800 border border-slate-200 font-semibold transition">دار نشر: Elsevier</button>
+          <!-- أمثلة سريعة + زر استعراض دليل المجلات العراقية -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-slate-600 flex items-center gap-1">
+                <i class="fa-solid fa-bolt text-amber-500"></i> أمثلة سريعة:
+              </span>
+              <button type="button" data-example="Sustainable Cities and Society" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-primary-50 hover:text-primary-800 border border-slate-200 font-semibold transition cursor-pointer">Sustainable Cities and Society</button>
+              <button type="button" data-example="2078-8665" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-primary-50 hover:text-primary-800 border border-slate-200 font-mono font-semibold transition cursor-pointer">2078-8665</button>
+              <button type="button" data-example="مجلة بغداد للعلوم" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 border border-slate-200 font-semibold transition cursor-pointer">مجلة بغداد للعلوم</button>
+              <button type="button" data-example="Acta Innovations" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 hover:text-amber-800 border border-slate-200 font-semibold transition cursor-pointer">Acta Innovations</button>
+              <button type="button" data-example="Elsevier" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-primary-50 hover:text-primary-800 border border-slate-200 font-semibold transition cursor-pointer">Elsevier</button>
+            </div>
+
+            <button type="button" id="btn-toggle-iasj-browser" data-action="toggle-iasj-browser" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold transition cursor-pointer">
+              <i class="fa-solid fa-landmark text-[11px]"></i>
+              <span>دليل المجلات العراقية (IASJ)</span>
+              <i id="iasj-toggle-chevron" class="fa-solid fa-chevron-down text-[10px] transition-transform"></i>
+            </button>
           </div>
         </form>
 
-        <!-- دليل المجلات العراقية التفاعلي (يظهر عند اختيار تبويب المجلات العراقية IASJ) -->
-        <div id="iasj-browser-panel" class="hidden space-y-3 pt-1">
+        <!-- دليل المجلات العراقية التفاعلي القابل للفتح والطي -->
+        <div id="iasj-browser-panel" class="hidden space-y-3 pt-3 border-t border-slate-200">
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div class="relative flex-1">
               <i class="fa-solid fa-magnifying-glass absolute right-4 top-1/2 -translate-y-1/2 text-emerald-600 text-sm pointer-events-none"></i>
@@ -189,15 +183,11 @@
                      id="iasj-browser-search"
                      autocomplete="off"
                      placeholder="ابحث داخل جميع المجلات العراقية بالاسم العربي أو الإنجليزي أو اسم الجامعة (مثل: الكوفة، بغداد، الهندسة)..."
-                     class="w-full h-[48px] bg-emerald-50/40 hover:bg-white focus:bg-white border-2 border-emerald-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/15 rounded-2xl pr-11 pl-24 text-sm font-semibold text-slate-800 outline-none transition">
+                     class="w-full h-[46px] bg-emerald-50/40 hover:bg-white focus:bg-white border-2 border-emerald-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/15 rounded-2xl pr-11 pl-24 text-sm font-semibold text-slate-800 outline-none transition">
               <span id="iasj-browser-count" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-700 font-mono bg-emerald-100 px-2.5 py-1 rounded-lg">0</span>
             </div>
           </div>
-          <p class="text-xs text-slate-500 flex items-center gap-1.5">
-            <i class="fa-solid fa-circle-info text-emerald-600"></i>
-            اختر أي مجلة عراقية من القائمة ليتم جلب تفاصيلها الرسمية من موقع <strong>iasj.mohesr.gov.iq</strong> وفحص شمولها في مستوعب <strong>Scopus</strong> وتحديد ربعها التصنيفي تلقائياً.
-          </p>
-          <div id="iasj-browser-list" class="max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 custom-scroll"></div>
+          <div id="iasj-browser-list" class="max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 custom-scroll"></div>
         </div>
 
       </div>
@@ -394,6 +384,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261226a" defer></script>
+  <script src="app.js?v=20261226b" defer></script>
 </body>
 </html>

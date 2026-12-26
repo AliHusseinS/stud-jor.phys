@@ -104,11 +104,6 @@
   });
 
   function bindEvents() {
-    // Mode tabs
-    document.querySelectorAll(".mode-tab[data-mode]").forEach(btn => {
-      btn.addEventListener("click", () => switchSearchMode(btn.getAttribute("data-mode")));
-    });
-
     // Global action delegation
     document.addEventListener("click", (e) => {
       const actionEl = e.target.closest("[data-action]");
@@ -121,8 +116,7 @@
       const exampleEl = e.target.closest("[data-example]");
       if (exampleEl) {
         const q = exampleEl.getAttribute("data-example") || "";
-        const m = exampleEl.getAttribute("data-example-mode") || "auto";
-        runExampleQuery(q, m);
+        runExampleQuery(q);
         return;
       }
 
@@ -137,16 +131,9 @@
       if (matchPick) {
         const issn = matchPick.getAttribute("data-inspect-issn");
         const title = matchPick.getAttribute("data-inspect-title");
-        if (issn) {
-          switchSearchMode("issn");
-          setQueryInput(issn);
-          executeVerification();
-        } else if (title) {
-          switchSearchMode("auto");
-          clearIasjSelection();
-          setQueryInput(title);
-          executeVerification();
-        }
+        clearIasjSelection();
+        setQueryInput(issn || title || "");
+        executeVerification();
         return;
       }
 
@@ -189,33 +176,31 @@
       });
     }
 
-    // Main Input Typing (Live IASJ Autocomplete + Live Predatory Pre-Check)
+    // Main Input Typing (Live Smart Auto-Detect + Live IASJ Autocomplete + Live Predatory Pre-Check)
     const queryInput = document.getElementById("journal-query-input");
     if (queryInput) {
       queryInput.addEventListener("input", () => {
         const val = queryInput.value;
+        const trimmed = val.trim();
         const clearBtn = document.getElementById("btn-clear-input");
-        if (clearBtn) clearBtn.classList.toggle("hidden", !val.trim());
+        if (clearBtn) clearBtn.classList.toggle("hidden", !trimmed);
 
         // Clear pinned IASJ selection if user edits text manually
-        if (state.selectedIasj && val.trim() !== state.selectedIasj.ar && val.trim() !== state.selectedIasj.en) {
+        if (state.selectedIasj && trimmed !== state.selectedIasj.ar && trimmed !== state.selectedIasj.en) {
           clearIasjSelection(false);
         }
 
-        updateLivePredatoryWarning(val.trim());
+        updateSmartDetectHint(trimmed);
+        updateLivePredatoryWarning(trimmed);
 
-        if (state.mode === "auto") {
-          if (state.autocompleteTimer) clearTimeout(state.autocompleteTimer);
-          state.autocompleteTimer = setTimeout(() => {
-            renderIasjAutocomplete(val.trim());
-          }, 120);
-        } else {
-          hideIasjAutocomplete();
-        }
+        if (state.autocompleteTimer) clearTimeout(state.autocompleteTimer);
+        state.autocompleteTimer = setTimeout(() => {
+          renderIasjAutocomplete(trimmed);
+        }, 120);
       });
 
       queryInput.addEventListener("focus", () => {
-        if (state.mode === "auto" && queryInput.value.trim().length >= 2) {
+        if (queryInput.value.trim().length >= 2) {
           renderIasjAutocomplete(queryInput.value.trim());
         }
       });
@@ -238,8 +223,12 @@
       case "clear-input":
         setQueryInput("");
         clearIasjSelection();
+        updateSmartDetectHint("");
         updateLivePredatoryWarning("");
         hideIasjAutocomplete();
+        break;
+      case "toggle-iasj-browser":
+        toggleIasjBrowser();
         break;
       case "clear-iasj-selection":
         clearIasjSelection();
@@ -275,58 +264,41 @@
   }
 
   /* ==========================================================================
-   * 3. Search Mode Switching, IASJ Autocomplete & Browser
+   * 3. Unified Smart Detection, IASJ Autocomplete & Directory Drawer
    * ========================================================================== */
 
-  function switchSearchMode(mode) {
-    if (!["auto", "issn", "publisher", "iasj"].includes(mode)) mode = "auto";
-    state.mode = mode;
-
-    document.querySelectorAll(".mode-tab[data-mode]").forEach(btn => {
-      btn.setAttribute("aria-selected", btn.getAttribute("data-mode") === mode ? "true" : "false");
-    });
-
-    const form = document.getElementById("journal-search-form");
-    const iasjPanel = document.getElementById("iasj-browser-panel");
-    const input = document.getElementById("journal-query-input");
+  function updateSmartDetectHint(trimmed) {
+    const badge = document.getElementById("smart-detect-badge");
+    const badgeText = document.getElementById("smart-detect-text");
     const icon = document.getElementById("search-input-icon");
+    if (!badge || !badgeText) return;
 
-    hideIasjAutocomplete();
+    const detectedIssn = normalizeIssnInput(trimmed);
+    if (detectedIssn) {
+      badgeText.textContent = `تم التعرف تلقائياً على رقم معياري دولي ISSN: ${detectedIssn}`;
+      badge.classList.remove("hidden");
+      if (icon) icon.className = "fa-solid fa-barcode absolute right-4 top-1/2 -translate-y-1/2 text-primary-600 text-base pointer-events-none";
+    } else {
+      badge.classList.add("hidden");
+      badgeText.textContent = "";
+      if (icon) icon.className = "fa-solid fa-magnifying-glass absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none";
+    }
+  }
 
-    if (mode === "iasj") {
-      form.classList.add("hidden");
-      iasjPanel.classList.remove("hidden");
+  function toggleIasjBrowser(forceState) {
+    const panel = document.getElementById("iasj-browser-panel");
+    const chevron = document.getElementById("iasj-toggle-chevron");
+    if (!panel) return;
+    const shouldShow = typeof forceState === "boolean" ? forceState : panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", !shouldShow);
+    if (chevron) chevron.classList.toggle("rotate-180", shouldShow);
+    if (shouldShow) {
       const filterInput = document.getElementById("iasj-browser-search");
       if (filterInput) {
         renderIasjBrowserList(filterInput.value);
         filterInput.focus();
       }
-      return;
     }
-
-    iasjPanel.classList.add("hidden");
-    form.classList.remove("hidden");
-
-    if (mode === "issn") {
-      clearIasjSelection();
-      input.setAttribute("dir", "ltr");
-      input.classList.add("font-mono", "text-left");
-      input.placeholder = "أدخل رقم المعيار الدولي ISSN أو e-ISSN (مثال: 2210-6707 أو 2078-8665)";
-      icon.className = "fa-solid fa-barcode absolute right-4 top-1/2 -translate-y-1/2 text-primary-600 text-base pointer-events-none";
-    } else if (mode === "publisher") {
-      clearIasjSelection();
-      input.removeAttribute("dir");
-      input.classList.remove("font-mono", "text-left");
-      input.placeholder = "أدخل اسم دار النشر لفحص رصانتها ومجلاتها في سكوباس (مثال: Elsevier, Springer, MDPI, OMICS...)";
-      icon.className = "fa-solid fa-building-columns absolute right-4 top-1/2 -translate-y-1/2 text-primary-600 text-base pointer-events-none";
-    } else {
-      input.removeAttribute("dir");
-      input.classList.remove("font-mono", "text-left");
-      input.placeholder = "أدخل اسم المجلة (إنجليزي أو عربي) أو رقم ISSN مثل: Sustainable Cities and Society أو 2210-6707...";
-      icon.className = "fa-solid fa-book-open absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none";
-    }
-
-    input.focus();
   }
 
   function setQueryInput(value) {
@@ -334,6 +306,7 @@
     const clearBtn = document.getElementById("btn-clear-input");
     if (input) input.value = value || "";
     if (clearBtn) clearBtn.classList.toggle("hidden", !(value || "").trim());
+    updateSmartDetectHint((value || "").trim());
   }
 
   function findStrictIasjMatch(query) {
@@ -473,7 +446,7 @@
     if (!found) return;
 
     state.selectedIasj = found;
-    switchSearchMode("auto");
+    toggleIasjBrowser(false);
     setQueryInput(found.ar);
     hideIasjAutocomplete();
 
@@ -521,11 +494,11 @@
     }
   }
 
-  function runExampleQuery(query, mode) {
-    switchSearchMode(mode);
+  function runExampleQuery(query) {
+    toggleIasjBrowser(false);
     clearIasjSelection();
     setQueryInput(query);
-    if (mode === "auto" && /[\u0600-\u06FF]/.test(query)) {
+    if (/[\u0600-\u06FF]/.test(query)) {
       const iasjAuto = searchIasjLocal(query, 1);
       if (iasjAuto[0]) {
         selectIasjJournalById(iasjAuto[0].id, true);
@@ -536,9 +509,10 @@
   }
 
   function resetToHome() {
-    switchSearchMode("auto");
+    toggleIasjBrowser(false);
     clearIasjSelection();
     setQueryInput("");
+    updateSmartDetectHint("");
     updateLivePredatoryWarning("");
     hideIasjAutocomplete();
     document.getElementById("results-dashboard").classList.add("hidden");
@@ -567,20 +541,9 @@
     }
 
     hideIasjAutocomplete();
+    toggleIasjBrowser(false);
 
-    // Validate ISSN if in explicit ISSN mode
-    if (state.mode === "issn" && !normalizeIssnInput(rawQuery)) {
-      Swal.fire({
-        icon: "warning",
-        title: "صيغة رقم ISSN غير صحيحة",
-        text: "يجب أن يتكون رقم ISSN من 8 خانات مثل: 2210-6707 أو 2078-8665.",
-        confirmButtonText: "حسناً",
-        confirmButtonColor: "#082f49"
-      });
-      return;
-    }
-
-    // Check if query strictly matches an Iraqi IASJ journal locally (unless user explicitly searches publisher or already selected one)
+    // Check if query strictly matches an Iraqi IASJ journal locally
     let localIasjMatch = null;
     if (state.selectedIasj) {
       localIasjMatch = {
@@ -588,7 +551,7 @@
         matchType: "selected",
         directUrl: `https://iasj.mohesr.gov.iq/journals/journal/view/${encodeURIComponent(state.selectedIasj.id)}`
       };
-    } else if (state.mode !== "publisher" && !normalizeIssnInput(rawQuery)) {
+    } else if (!normalizeIssnInput(rawQuery)) {
       localIasjMatch = findStrictIasjMatch(rawQuery);
     }
 
@@ -598,7 +561,7 @@
     try {
       const workerPayload = {
         action: "check_journal",
-        mode: state.mode === "iasj" ? "auto" : state.mode,
+        mode: "auto",
         query: rawQuery,
         iasjId: localIasjMatch?.journal?.id || "",
         iasjTitleEn: localIasjMatch?.journal?.en || ""
@@ -607,7 +570,7 @@
       const apiData = await callWorkerApi(workerPayload);
       if (reqSeq !== state.activeRequestSeq) return;
 
-      // Cross-check resolved Scopus or OpenAlex title strictly against IASJ if not already matched (e.g. ISSN search for an Iraqi journal)
+      // Cross-check resolved Scopus or OpenAlex/Crossref title strictly against IASJ if not already matched (e.g. ISSN search for an Iraqi journal)
       let liveIasjDetails = apiData?.iasjDetails || null;
       if (!localIasjMatch) {
         const resolvedTitle = apiData?.primary?.title || apiData?.externalMeta?.title || "";
@@ -631,24 +594,31 @@
       // Comprehensive Predatory Verification (Query + Resolved Journal Title + Resolved Publisher + IASJ English Title)
       const scopusPrimary = apiData?.primary || null;
       const extMeta = apiData?.externalMeta || null;
+      const resolvedMode = apiData?.mode || "title";
       const resolvedTitle = scopusPrimary?.title || extMeta?.title || localIasjMatch?.journal?.en || rawQuery;
       const resolvedPublisher = scopusPrimary?.publisher || extMeta?.publisher || liveIasjDetails?.institution || "";
 
-      const predatoryJournal = checkPredatoryMulti([
-        state.mode === "publisher" ? "" : rawQuery,
-        resolvedTitle,
-        localIasjMatch?.journal?.en || ""
-      ]);
+      const rawHit = checkPredatoryMulti([rawQuery]);
+      const isRawPublisherHit = Boolean(rawHit?.isPredatory && isPublisherPredatorySource(rawHit));
 
-      const predatoryPublisher = checkPredatoryMulti([
-        state.mode === "publisher" ? rawQuery : "",
-        resolvedPublisher
-      ]);
+      const predatoryJournal = (!isRawPublisherHit && rawHit)
+        ? rawHit
+        : checkPredatoryMulti([
+            resolvedMode === "publisher" ? "" : resolvedTitle,
+            localIasjMatch?.journal?.en || ""
+          ]);
+
+      const predatoryPublisher = isRawPublisherHit
+        ? rawHit
+        : checkPredatoryMulti([
+            resolvedMode === "publisher" ? rawQuery : "",
+            resolvedPublisher
+          ]);
 
       const verificationResult = {
         id: `CHK-${Date.now().toString(36).toUpperCase()}`,
         checkedAt: apiData?.checkedAt || new Date().toISOString(),
-        mode: apiData?.mode || state.mode,
+        mode: (isRawPublisherHit && !scopusPrimary) ? "publisher" : resolvedMode,
         query: apiData?.query || rawQuery,
         foundInScopus: Boolean(apiData?.foundInScopus),
         upstreamUnavailable: Boolean(apiData?.upstreamUnavailable),
@@ -678,6 +648,16 @@
       });
       setLoadingState(false);
     }
+  }
+
+  function isPublisherPredatorySource(hit) {
+    const url = String(hit?.sourceUrl || "").toLowerCase();
+    const name = String(hit?.sourceName || "").toLowerCase();
+    return url.includes("/publishers")
+      || url.includes("dis_pub.php")
+      || (url.includes("beallslist.net") && !url.includes("standalone"))
+      || name.includes("دور النشر")
+      || name.includes("predatory publishers");
   }
 
   function checkPredatoryMulti(candidates) {
@@ -1725,7 +1705,6 @@
       selectIasjJournalById(item.iasjId, true);
       return;
     }
-    switchSearchMode(item.mode === "issn" ? "issn" : (item.mode === "publisher" ? "publisher" : "auto"));
     clearIasjSelection();
     setQueryInput(item.query);
     executeVerification();
