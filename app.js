@@ -1595,8 +1595,6 @@
       : (anyHit ? "" : "المجلة معتمدة");
     const stageFinalClean = isPublisherMode ? "اكتمل الفحص — دار النشر معتمد" : "اكتمل الفحص — المجلة معتمدة";
     const stageFinalFlagged = isPublisherMode ? "دار نشر غير معتمد !" : "مجلة غير معتمدة !";
-    const badgeFlaggedLabel = isPublisherMode ? "غير معتمد" : "غير معتمدة";
-    const badgeCleanLabel = isPublisherMode ? "سليم 100%" : "سليمة 100%";
     const reasonPrefix = isPublisherMode
       ? "دار النشر غير معتمد وذلك بسبب ظهوره في قاعدة بيانات:"
       : "المجلة غير معتمدة وذلك بسبب ظهورها في قاعدة بيانات:";
@@ -1630,10 +1628,6 @@
         <div>
           <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(cardTitle)}</h3>
         </div>
-        <span id="pred-audit-badge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-primary-50 text-primary-800 border border-primary-200 inline-flex items-center gap-1.5 transition-all duration-300 shrink-0">
-          <i class="fa-solid fa-circle-notch fa-spin text-[10px]"></i>
-          <span>جاري الفحص...</span>
-        </span>
       </div>
 
       <div class="flex flex-col items-center justify-center py-2 space-y-4">
@@ -1797,7 +1791,6 @@
           const subEl = document.getElementById("pred-ring-sublabel");
           const bar = document.getElementById("pred-progress-fill");
           const shimmer = document.getElementById("pred-progress-shimmer");
-          const badge = document.getElementById("pred-audit-badge");
           const stageBox = document.getElementById("pred-stage-box");
           const stageDot = document.getElementById("pred-stage-dot");
           const stageText = document.getElementById("pred-stage-text");
@@ -1825,10 +1818,6 @@
               }
             }
             if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-rose-500 to-rose-700";
-            if (badge) {
-              badge.className = "px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-600 text-white border border-rose-600 inline-flex items-center gap-1 shrink-0 audit-pop-in";
-              badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-[10px]"></i><span>${escapeHtml(badgeFlaggedLabel)}</span>`;
-            }
             if (stageBox) stageBox.className = "px-3.5 py-3 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center gap-2 text-center";
             if (stageDot) stageDot.className = "fa-solid fa-circle-xmark text-rose-600 text-sm shrink-0";
             if (stageText) {
@@ -1872,10 +1861,6 @@
               subEl.className = "text-xs font-black text-emerald-700 mt-1.5 leading-tight";
             }
             if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-emerald-500 to-emerald-700";
-            if (badge) {
-              badge.className = "px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1 shrink-0 audit-pop-in";
-              badge.innerHTML = `<i class="fa-solid fa-circle-check text-[10px]"></i><span>${escapeHtml(badgeCleanLabel)}</span>`;
-            }
             if (stageBox) stageBox.className = "px-3.5 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center gap-2 text-center";
             if (stageDot) stageDot.className = "fa-solid fa-circle-check text-emerald-600 text-sm shrink-0";
             if (stageText) {
