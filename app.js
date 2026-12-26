@@ -1122,7 +1122,7 @@
     const publisher = sc?.publisher || ext?.publisher || iasjD?.institution || "غير متوفر";
     const printIssn = sc?.issn || iasjD?.printIssn || ext?.issns?.[0] || "—";
     const eIssn = sc?.eIssn || iasjD?.eIssn || ext?.issns?.[1] || "—";
-    const typeLabel = sc ? translateAggregationType(sc.aggregationType) : (res.iasjMatch ? "مجلة أكاديمية عراقية (IASJ)" : translateAggregationType(ext?.type));
+    const typeLabel = sc ? translateAggregationType(sc.aggregationType) : (res.iasjMatch ? "مجلة محلية" : translateAggregationType(ext?.type));
     const oaLabel = sc ? (sc.openAccess ? "نعم (Open Access)" : "اشتراك / هجين") : "غير محدد";
     const pubIsPred = Boolean(res.predatoryPublisher?.isPredatory);
 
