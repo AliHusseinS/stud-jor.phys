@@ -1825,19 +1825,42 @@
               stageText.textContent = stageFinalFlagged;
             }
             if (finalDetails) {
+              const showJournalRow = Boolean(hitJ?.isPredatory && (!isPublisherMode || !hitP?.isPredatory));
+              const showPublisherRow = Boolean(hitP?.isPredatory);
+              const dbLines = detectedDatabases.length > 0 ? detectedDatabases : ["القوائم المفترسة والمرفوضة"];
               finalDetails.classList.remove("hidden");
               finalDetails.innerHTML = `
-                <div class="p-3.5 rounded-2xl bg-rose-50/80 border border-rose-200 text-xs text-rose-950 space-y-2 audit-step-enter">
-                  <div class="font-bold leading-relaxed">
+                <div class="p-4 rounded-2xl bg-rose-50/80 border border-rose-200 text-xs text-rose-950 space-y-2.5 text-center audit-step-enter">
+                  <div class="font-bold text-rose-900 leading-relaxed">
                     ${escapeHtml(reasonPrefix)}
-                    <span class="font-black text-rose-700">${escapeHtml(dbNamesText || "القوائم المفترسة والمرفوضة")}</span>
                   </div>
-                  ${hitJ?.isPredatory ? `<div class="text-[11px] text-rose-900">• <strong>المجلة المرصودة:</strong> ${escapeHtml(hitJ.name)}</div>` : ""}
-                  ${hitP?.isPredatory ? `<div class="text-[11px] text-rose-900">• <strong>دار النشر المرصودة:</strong> ${escapeHtml(hitP.name)}</div>` : ""}
+                  <div class="space-y-1.5">
+                    ${dbLines.map(db => `
+                      <div class="px-3 py-1.5 rounded-xl bg-white/90 border border-rose-200/80 font-black text-rose-700 leading-snug break-words" dir="auto">
+                        ${escapeHtml(db)}
+                      </div>
+                    `).join("")}
+                  </div>
+                  ${(showJournalRow || showPublisherRow) ? `
+                    <div class="pt-1 space-y-1.5 border-t border-rose-200/70">
+                      ${showJournalRow ? `
+                        <div class="space-y-0.5">
+                          <div class="text-[11px] font-bold text-rose-800">المجلة المرصودة:</div>
+                          <div class="text-xs font-extrabold text-rose-950 break-words" dir="auto">${escapeHtml(hitJ.name)}</div>
+                        </div>
+                      ` : ""}
+                      ${showPublisherRow ? `
+                        <div class="space-y-0.5">
+                          <div class="text-[11px] font-bold text-rose-800">دار النشر المرصودة:</div>
+                          <div class="text-xs font-extrabold text-rose-950 break-words" dir="auto">${escapeHtml(hitP.name)}</div>
+                        </div>
+                      ` : ""}
+                    </div>
+                  ` : ""}
                   ${detectedLinks.length > 0 ? `
-                    <div class="flex flex-wrap gap-2 pt-1">
+                    <div class="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-rose-200/70">
                       ${detectedLinks.map(l => `
-                        <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-bold transition">
+                        <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-xl bg-white hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold shadow-sm transition">
                           <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
                           <span>التحقق من المصدر الرسمي</span>
                         </a>
