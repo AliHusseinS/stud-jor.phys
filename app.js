@@ -1037,7 +1037,7 @@
           <span class="text-xs font-bold text-slate-500">تقع ضمن الربع :</span>
         </div>
         <div class="flex-1 flex items-center justify-center py-1">
-          <span class="inline-flex items-center justify-center min-w-[72px] h-14 px-5 rounded-2xl text-2xl sm:text-3xl font-black font-mono ${qInfo.cls}">
+          <span class="text-2xl sm:text-3xl font-black text-primary-900 font-mono">
             ${escapeHtml(sc.bestQuartile || "—")}
           </span>
         </div>
