@@ -175,7 +175,7 @@
       });
     }
 
-    // Main Input Typing (Live Smart Auto-Detect + Live IASJ Autocomplete + Live Predatory Pre-Check)
+    // Main Input Typing (Live Smart Auto-Detect + Live IASJ Autocomplete)
     const queryInput = document.getElementById("journal-query-input");
     if (queryInput) {
       queryInput.addEventListener("input", () => {
@@ -190,7 +190,6 @@
         }
 
         updateSmartDetectHint(trimmed);
-        updateLivePredatoryWarning(trimmed);
 
         if (state.autocompleteTimer) clearTimeout(state.autocompleteTimer);
         state.autocompleteTimer = setTimeout(() => {
@@ -239,7 +238,6 @@
         setQueryInput("");
         clearIasjSelection();
         updateSmartDetectHint("");
-        updateLivePredatoryWarning("");
         hideIasjAutocomplete();
         break;
       case "clear-iasj-selection":
@@ -540,8 +538,6 @@
       pill.classList.remove("hidden");
     }
 
-    updateLivePredatoryWarning(found.en || found.ar);
-
     if (runImmediately) {
       executeVerification();
     }
@@ -552,27 +548,6 @@
     const pill = document.getElementById("selected-iasj-pill");
     if (pill && clearPillOnly !== false) pill.classList.add("hidden");
     if (pill) pill.classList.add("hidden");
-  }
-
-  function updateLivePredatoryWarning(val) {
-    const alertBox = document.getElementById("live-predatory-alert");
-    const alertText = document.getElementById("live-predatory-alert-text");
-    if (!alertBox || !alertText) return;
-
-    if (!val || val.length < 3 || typeof checkPredatoryStatus !== "function") {
-      alertBox.classList.add("hidden");
-      alertText.textContent = "";
-      return;
-    }
-
-    const pred = checkPredatoryStatus(val);
-    if (pred && pred.isPredatory) {
-      alertText.textContent = `الاسم المدخل مطابق للسجل "${pred.name}" المدرج في: ${pred.sourceName}`;
-      alertBox.classList.remove("hidden");
-    } else {
-      alertBox.classList.add("hidden");
-      alertText.textContent = "";
-    }
   }
 
   function runExampleQuery(query) {
@@ -592,7 +567,6 @@
     clearIasjSelection();
     setQueryInput("");
     updateSmartDetectHint("");
-    updateLivePredatoryWarning("");
     hideIasjAutocomplete();
     document.getElementById("results-dashboard").classList.add("hidden");
     document.getElementById("checking-loader-section").classList.add("hidden");
