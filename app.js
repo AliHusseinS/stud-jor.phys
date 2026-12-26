@@ -847,8 +847,18 @@
       };
     }
 
-    // Priority 6: Scopus API upstream unavailable
+    // Priority 6: Scopus API upstream unavailable (with external metadata)
     if (res.scopusAuthBlocked || res.upstreamUnavailable) {
+      if (!res.externalMeta) {
+        return {
+          level: "warning",
+          badge: "تنبيه",
+          title: "لا توجد معلومات حول هذه المجلة",
+          description: "يُنصح بالبحث عبر رقم الـ ISSN لدقة النتائج.",
+          hideDisplayTitle: true,
+          icon: "fa-circle-exclamation"
+        };
+      }
       return {
         level: "info",
         badge: "",
@@ -860,6 +870,17 @@
     }
 
     // Priority 7: Not found in Scopus and not in IASJ
+    if (!res.externalMeta) {
+      return {
+        level: "warning",
+        badge: "تنبيه",
+        title: "لا توجد معلومات حول هذه المجلة",
+        description: "يُنصح بالبحث عبر رقم الـ ISSN لدقة النتائج.",
+        hideDisplayTitle: true,
+        icon: "fa-circle-exclamation"
+      };
+    }
+
     return {
       level: "neutral",
       badge: "خارج تصنيف Scopus",
@@ -1114,7 +1135,10 @@
     const publisher = sc?.publisher || ext?.publisher || iasjD?.institution || "غير متوفر";
     const printIssn = sc?.issn || iasjD?.printIssn || ext?.issns?.[0] || "—";
     const eIssn = sc?.eIssn || iasjD?.eIssn || ext?.issns?.[1] || "—";
-    const typeLabel = sc ? translateAggregationType(sc.aggregationType) : (res.iasjMatch ? "مجلة محلية" : translateAggregationType(ext?.type));
+    const hasResolvedInfo = Boolean(sc || ext || iasjD || res.iasjMatch);
+    const typeLabel = sc
+      ? translateAggregationType(sc.aggregationType)
+      : (res.iasjMatch ? "مجلة محلية" : (hasResolvedInfo ? translateAggregationType(ext?.type) : "غير متوفر"));
     const oaLabel = sc ? (sc.openAccess ? "نعم (Open Access)" : "اشتراك / هجين") : "غير محدد";
     const pubIsPred = Boolean(res.predatoryPublisher?.isPredatory);
 
