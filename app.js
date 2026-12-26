@@ -1453,11 +1453,11 @@
         </div>
         ${sc ? `
           <div class="py-2.5 flex justify-between gap-2">
-            <dt class="font-bold text-slate-500">الوصول المفتوح (Open Access):</dt>
+            <dt class="font-bold text-slate-500">هل المجلة <span dir="ltr">Open Access</span> ؟</dt>
             <dd class="font-semibold text-slate-800">${escapeHtml(oaLabel)}</dd>
           </div>
           <div class="py-2.5 flex justify-between gap-2">
-            <dt class="font-bold text-slate-500">معرّف سكوباس (Source ID):</dt>
+            <dt class="font-bold text-slate-500" dir="ltr">Source ID</dt>
             <dd class="font-mono font-bold text-slate-700">${escapeHtml(sc.sourceId || "—")}</dd>
           </div>
         ` : ""}
