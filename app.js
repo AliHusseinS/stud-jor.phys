@@ -1030,12 +1030,7 @@
     grid.innerHTML = `
       <!-- 1. تقع ضمن الربع -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-        <div class="flex items-center justify-center gap-2 mb-3">
-          <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
-            <i class="fa-solid fa-chart-simple"></i>
-          </span>
-          <span class="text-xs font-bold text-slate-500">تقع ضمن الربع :</span>
-        </div>
+        <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3">تقع ضمن الربع :</div>
         <div class="flex-1 flex items-center justify-center py-1">
           <span class="text-2xl sm:text-3xl font-black text-primary-900 font-mono">
             ${escapeHtml(sc.bestQuartile || "—")}
@@ -1045,12 +1040,7 @@
 
       <!-- 2. تغطية سكوباس -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-        <div class="flex items-center justify-center gap-2 mb-3">
-          <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
-            <i class="fa-solid fa-chart-simple"></i>
-          </span>
-          <span class="text-xs font-bold text-slate-500">تغطية سكوباس</span>
-        </div>
+        <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3">تغطية سكوباس</div>
         <div class="flex-1 flex flex-col items-center justify-center">
           <div class="text-sm sm:text-base font-black ${sc.isCovered ? "text-primary-900" : "text-slate-900"}">
             ${sc.isCovered ? "ضمن تصنيف سكوباس" : "تغطية متوقفة"}
@@ -1061,12 +1051,7 @@
 
       <!-- 3. معامل التأثير / Cs -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-        <div class="flex items-center justify-center gap-2 mb-3">
-          <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
-            <i class="fa-solid fa-chart-simple"></i>
-          </span>
-          <span class="text-xs font-bold text-slate-500">معامل التأثير / Cs</span>
-        </div>
+        <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3">معامل التأثير / Cs</div>
         <div class="flex-1 flex flex-col items-center justify-center">
           <div class="text-2xl sm:text-3xl font-black text-primary-900 font-mono" dir="ltr">${escapeHtml(primaryCsVal)}</div>
           ${primaryCsYear ? `<div class="text-xs font-semibold text-slate-600 mt-1.5 font-mono">(${escapeHtml(primaryCsYear)})</div>` : ""}
@@ -1075,12 +1060,7 @@
 
       <!-- 4. SJR / SNIP -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-        <div class="flex items-center justify-center gap-2 mb-3">
-          <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
-            <i class="fa-solid fa-chart-simple"></i>
-          </span>
-          <span class="text-xs font-bold text-slate-500">SJR / SNIP</span>
-        </div>
+        <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3">SJR / SNIP</div>
         <div class="flex-1 w-full flex flex-col items-center justify-center">
           <div class="grid grid-cols-2 gap-2 w-full">
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
