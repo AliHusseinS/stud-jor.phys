@@ -1925,35 +1925,16 @@
     const directUrl = sanitizeUrl(res.iasjMatch.directUrl || `https://iasj.mohesr.gov.iq/journals/journal/view/${encodeURIComponent(j.id)}`);
     const websiteUrl = sanitizeUrl(live?.website || "");
 
-    const indexedHtml = (live && Array.isArray(live.indexedIn) && live.indexedIn.length > 0)
-      ? live.indexedIn.map(item => {
-          const href = sanitizeUrl(item.url);
-          if (href) {
-            return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-primary-50 hover:bg-primary-100 text-primary-900 border border-primary-200 text-[11px] font-bold transition">${escapeHtml(item.name)}</a>`;
-          }
-          return `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold">${escapeHtml(item.name)}</span>`;
-        }).join("")
-      : "";
-
     card.classList.remove("hidden");
     card.innerHTML = `
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 mb-4 border-b border-primary-100">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-primary-800 text-white flex items-center justify-center text-xl shadow-md shadow-primary-900/20 shrink-0">
-            <i class="fa-solid fa-landmark"></i>
-          </div>
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h3 class="text-sm sm:text-base font-extrabold text-primary-900">بطاقة المجلة العراقية المعتمدة (IASJ)</h3>
-              <span class="px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-800 border border-primary-200 text-[11px] font-extrabold font-mono">IASJ #${escapeHtml(j.id)}</span>
-            </div>
-            <p class="text-xs text-slate-600 mt-0.5">بوابة المجلات العلمية الأكاديمية العراقية — وزارة التعليم العالي والبحث العلمي</p>
-          </div>
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-primary-900">مجلة محلية ضمن تصنيف وزارة التعليم العالي والبحث العلمي</h3>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <a href="${escapeHtml(directUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-800 hover:bg-primary-900 text-white text-xs font-bold shadow transition">
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-            <span>فتح الصفحة الرسمية في IASJ</span>
+            <span>زيارة المجلة</span>
           </a>
           ${websiteUrl ? `
             <a href="${escapeHtml(websiteUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-primary-50 text-primary-800 border border-primary-200 text-xs font-bold transition">
@@ -1966,32 +1947,25 @@
 
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         <div class="p-3 rounded-2xl bg-primary-50/70 border border-primary-200/80">
-          <span class="block text-[11px] text-primary-800 font-bold mb-1">الاسم الرسمي بالعربية</span>
+          <span class="block text-[11px] text-primary-800 font-bold mb-1">الاسم</span>
           <span class="font-extrabold text-slate-900 leading-snug block">${escapeHtml(j.ar)}</span>
         </div>
         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-          <span class="block text-[11px] text-slate-500 font-bold mb-1">الاسم الرسمي بالإنجليزية</span>
+          <span class="block text-[11px] text-slate-500 font-bold mb-1"><span dir="ltr">Journal</span></span>
           <span class="font-bold text-slate-800 leading-snug block" dir="ltr">${escapeHtml(j.en)}</span>
         </div>
         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-          <span class="block text-[11px] text-slate-500 font-bold mb-1">الرقم المعياري (من بوابة IASJ)</span>
+          <span class="block text-[11px] text-slate-500 font-bold mb-1"><span dir="ltr">ISSN info</span></span>
           <div class="font-mono font-bold text-primary-800 space-y-0.5" dir="ltr">
             <div>Print: ${escapeHtml(live?.printIssn || "غير مدرج")}</div>
             <div>e-ISSN: ${escapeHtml(live?.eIssn || "غير مدرج")}</div>
           </div>
         </div>
         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-          <span class="block text-[11px] text-slate-500 font-bold mb-1">الأعداد المنشورة في IASJ</span>
+          <span class="block text-[11px] text-slate-500 font-bold mb-1"><span dir="ltr">Volume / Issue N</span></span>
           <span class="text-lg font-black text-primary-900 font-mono">${live?.issuesCount !== null && live?.issuesCount !== undefined ? escapeHtml(formatNumber(live.issuesCount)) : "متاح عبر البوابة"}</span>
         </div>
       </div>
-
-      ${indexedHtml ? `
-        <div class="mt-4 pt-3 border-t border-primary-100 flex flex-wrap items-center gap-2">
-          <span class="text-xs font-bold text-slate-600">فهرسة المجلة المعلنة في IASJ:</span>
-          ${indexedHtml}
-        </div>
-      ` : ""}
     `;
   }
 
