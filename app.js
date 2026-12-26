@@ -1665,8 +1665,8 @@
 
           <!-- المعلومات داخل دائرة الفحص -->
           <div class="absolute inset-0 z-20 flex flex-col items-center justify-center text-center px-5">
-            <div id="pred-ring-icon-wrap" class="w-9 h-9 rounded-full bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center mb-1.5 transition-all duration-300">
-              <i id="pred-ring-icon" class="fa-solid fa-shield-halved text-sm"></i>
+            <div id="pred-ring-icon-wrap" class="hidden w-9 h-9 rounded-full bg-primary-50 text-primary-800 border border-primary-200 items-center justify-center mb-1.5 transition-all duration-300">
+              <i id="pred-ring-icon" class="fa-solid fa-circle-check text-sm"></i>
             </div>
             <div id="pred-ring-percent" class="text-2xl sm:text-3xl font-black text-primary-900 font-mono leading-none">0%</div>
             <div id="pred-ring-sublabel" class="text-[11px] font-extrabold text-slate-600 mt-1.5 leading-tight">بدء الفحص</div>
