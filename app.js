@@ -1030,9 +1030,9 @@
     grid.innerHTML = `
       <!-- 1. تقع ضمن الربع -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-        <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3">تقع ضمن الربع :</div>
+        <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">تقع ضمن الربع :</div>
         <div class="flex-1 flex items-center justify-center py-1">
-          <span class="text-2xl sm:text-3xl font-black text-primary-900 font-mono">
+          <span class="text-sm sm:text-base font-bold text-slate-700 font-mono">
             ${escapeHtml(sc.bestQuartile || "—")}
           </span>
         </div>
@@ -1040,36 +1040,36 @@
 
       <!-- 2. تغطية سكوباس -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-        <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3">تغطية سكوباس</div>
+        <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">تغطية سكوباس</div>
         <div class="flex-1 flex flex-col items-center justify-center">
-          <div class="text-sm sm:text-base font-black ${sc.isCovered ? "text-primary-900" : "text-slate-900"}">
+          <div class="text-xs sm:text-sm font-bold text-slate-700">
             ${sc.isCovered ? "ضمن تصنيف سكوباس" : "تغطية متوقفة"}
           </div>
-          ${coverageRangeShort ? `<div class="text-xs font-semibold text-slate-600 mt-1.5">${escapeHtml(coverageRangeShort)}</div>` : ""}
+          ${coverageRangeShort ? `<div class="text-[11px] font-semibold text-slate-500 mt-1">${escapeHtml(coverageRangeShort)}</div>` : ""}
         </div>
       </div>
 
       <!-- 3. معامل التأثير / Cs -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-        <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3">معامل التأثير / Cs</div>
+        <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">معامل التأثير / Cs</div>
         <div class="flex-1 flex flex-col items-center justify-center">
-          <div class="text-2xl sm:text-3xl font-black text-primary-900 font-mono" dir="ltr">${escapeHtml(primaryCsVal)}</div>
-          ${primaryCsYear ? `<div class="text-xs font-semibold text-slate-600 mt-1.5 font-mono">(${escapeHtml(primaryCsYear)})</div>` : ""}
+          <div class="text-sm sm:text-base font-bold text-slate-700 font-mono" dir="ltr">${escapeHtml(primaryCsVal)}</div>
+          ${primaryCsYear ? `<div class="text-[11px] font-semibold text-slate-500 mt-1 font-mono">(${escapeHtml(primaryCsYear)})</div>` : ""}
         </div>
       </div>
 
       <!-- 4. SJR / SNIP -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-        <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3">SJR / SNIP</div>
+        <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">SJR / SNIP</div>
         <div class="flex-1 w-full flex flex-col items-center justify-center">
           <div class="grid grid-cols-2 gap-2 w-full">
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
               <div class="text-[10px] font-bold text-slate-500">SJR ${sc.sjrYear ? `(${escapeHtml(sc.sjrYear)})` : ""}</div>
-              <div class="text-sm sm:text-base font-black text-slate-900 font-mono">${escapeHtml(sc.sjr || "—")}</div>
+              <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${escapeHtml(sc.sjr || "—")}</div>
             </div>
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
               <div class="text-[10px] font-bold text-slate-500">SNIP ${sc.snipYear ? `(${escapeHtml(sc.snipYear)})` : ""}</div>
-              <div class="text-sm sm:text-base font-black text-slate-900 font-mono">${escapeHtml(sc.snip || "—")}</div>
+              <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${escapeHtml(sc.snip || "—")}</div>
             </div>
           </div>
           ${sc.citationCount ? `<div class="text-[10px] text-slate-500 mt-1.5 font-mono text-center">Citations: ${escapeHtml(formatNumber(sc.citationCount))} • Docs: ${escapeHtml(formatNumber(sc.scholarlyOutput))}</div>` : ""}
