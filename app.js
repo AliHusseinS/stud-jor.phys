@@ -933,30 +933,25 @@
 
     card.innerHTML = `
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div class="flex items-center gap-4 min-w-0">
-          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl ${iconBgs[verdict.level] || iconBgs.neutral} shadow-lg flex items-center justify-center text-xl sm:text-2xl shrink-0">
-            <i class="fa-solid ${verdict.icon}"></i>
-          </div>
-          <div class="min-w-0 space-y-1">
-            ${verdict.level !== "danger" ? `
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${badgeBgs[verdict.level] || badgeBgs.neutral}">
-                  ${escapeHtml(verdict.badge)}
+        <div class="min-w-0 space-y-1.5">
+          ${verdict.level !== "danger" ? `
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${badgeBgs[verdict.level] || badgeBgs.neutral}">
+                ${escapeHtml(verdict.badge)}
+              </span>
+              ${sc?.bestQuartile ? `
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black font-mono ${qInfo.cls}">
+                  Scopus ${escapeHtml(sc.bestQuartile)}
                 </span>
-                ${sc?.bestQuartile ? `
-                  <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black font-mono ${qInfo.cls}">
-                    Scopus ${escapeHtml(sc.bestQuartile)}
-                  </span>
-                ` : ""}
-              </div>
-            ` : ""}
-            ${verdict.title
-              ? `<h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(verdict.title)}</h2>`
-              : `<h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(displayTitle)}</h2>`
-            }
-            ${verdict.description ? `<p class="text-xs sm:text-sm opacity-90 leading-relaxed">${escapeHtml(verdict.description)}</p>` : ""}
-            ${verdict.title ? `<div class="text-xs font-semibold text-slate-600 break-words">${escapeHtml(displayTitle)}</div>` : ""}
-          </div>
+              ` : ""}
+            </div>
+          ` : ""}
+          ${verdict.title
+            ? `<h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(verdict.title)}</h2>`
+            : `<h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(displayTitle)}</h2>`
+          }
+          ${verdict.description ? `<p class="text-xs sm:text-sm opacity-90 leading-relaxed">${escapeHtml(verdict.description)}</p>` : ""}
+          ${verdict.title ? `<div class="text-xs font-semibold text-slate-600 break-words">${escapeHtml(displayTitle)}</div>` : ""}
         </div>
 
         <div class="flex shrink-0">
