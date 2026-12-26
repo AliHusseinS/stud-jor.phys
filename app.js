@@ -856,6 +856,7 @@
           title: "لا توجد معلومات حول هذه المجلة",
           description: "يُنصح بالبحث عبر رقم الـ ISSN لدقة النتائج.",
           hideDisplayTitle: true,
+          hidePrint: true,
           icon: "fa-circle-exclamation"
         };
       }
@@ -877,6 +878,7 @@
         title: "لا توجد معلومات حول هذه المجلة",
         description: "يُنصح بالبحث عبر رقم الـ ISSN لدقة النتائج.",
         hideDisplayTitle: true,
+        hidePrint: true,
         icon: "fa-circle-exclamation"
       };
     }
@@ -967,12 +969,14 @@
           ${(verdict.title && !verdict.hideDisplayTitle) ? `<div class="text-xs font-semibold text-slate-600 break-words">${escapeHtml(displayTitle)}</div>` : ""}
         </div>
 
-        <div class="flex shrink-0">
-          <button type="button" data-action="print-card" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary-900 hover:bg-primary-800 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95 cursor-pointer">
-            <i class="fa-solid fa-print text-primary-200"></i>
-            <span>طباعة</span>
-          </button>
-        </div>
+        ${!verdict.hidePrint ? `
+          <div class="flex shrink-0">
+            <button type="button" data-action="print-card" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary-900 hover:bg-primary-800 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95 cursor-pointer">
+              <i class="fa-solid fa-print text-primary-200"></i>
+              <span>طباعة</span>
+            </button>
+          </div>
+        ` : ""}
       </div>
     `;
   }
