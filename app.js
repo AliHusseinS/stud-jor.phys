@@ -629,15 +629,37 @@
         if (resolvedTitle) {
           const secondaryIasj = findStrictIasjMatch(resolvedTitle);
           if (secondaryIasj) {
-            localIasjMatch = secondaryIasj;
-            if (!liveIasjDetails) {
+            let detObj = liveIasjDetails;
+            if (!detObj) {
               try {
                 const det = await callWorkerApi({ action: "iasj_details", id: secondaryIasj.journal.id });
                 if (reqSeq !== state.activeRequestSeq) return;
-                if (det?.details) liveIasjDetails = det.details;
+                if (det?.details) detObj = det.details;
               } catch {
-                // Non-fatal: still render local IASJ info
+                // Non-fatal: still evaluate local IASJ match
               }
+            }
+            const rPrint = normalizeIssnInput(apiData?.primary?.issn);
+            const rElec = normalizeIssnInput(apiData?.primary?.eIssn);
+            const resolvedIssns = [...new Set([
+              normalizeIssnInput(rawQuery),
+              rPrint,
+              rElec,
+              ...(Array.isArray(apiData?.externalMeta?.issns) ? apiData.externalMeta.issns.map(normalizeIssnInput) : [])
+            ].filter(Boolean))];
+            const iPrint = normalizeIssnInput(detObj?.printIssn);
+            const iElec = normalizeIssnInput(detObj?.eIssn);
+            const iasjIssns = [...new Set([iPrint, iElec].filter(Boolean))];
+            const hasOverlap = resolvedIssns.some(x => iasjIssns.includes(x));
+            const hasConflict = resolvedIssns.length > 0 && iasjIssns.length > 0 && !hasOverlap && (
+              iasjIssns.length >= 2
+              || resolvedIssns.length >= 2
+              || (Boolean(iPrint) && Boolean(rPrint) && iPrint !== rPrint)
+              || (Boolean(iElec) && Boolean(rElec) && iElec !== rElec)
+            );
+            if (!hasConflict) {
+              localIasjMatch = secondaryIasj;
+              if (detObj) liveIasjDetails = detObj;
             }
           }
         }
