@@ -1938,24 +1938,36 @@
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        <div class="p-3 rounded-2xl bg-primary-50/70 border border-primary-200/80">
-          <span class="block text-[11px] text-primary-800 font-bold mb-1">الاسم</span>
-          <span class="font-extrabold text-slate-900 leading-snug block">${escapeHtml(j.ar)}</span>
-        </div>
-        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-          <span class="block text-[11px] text-slate-500 font-bold mb-1"><span dir="ltr">Journal</span></span>
-          <span class="font-bold text-slate-800 leading-snug block" dir="ltr">${escapeHtml(j.en)}</span>
-        </div>
-        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-          <span class="block text-[11px] text-slate-500 font-bold mb-1"><span dir="ltr">ISSN info</span></span>
-          <div class="font-mono font-bold text-primary-800 space-y-0.5" dir="ltr">
-            <div>Print: ${escapeHtml(live?.printIssn || "غير مدرج")}</div>
-            <div>e-ISSN: ${escapeHtml(live?.eIssn || "غير مدرج")}</div>
+        <div class="p-4 rounded-2xl bg-primary-50/70 border border-primary-200/80 flex flex-col items-center text-center">
+          <span class="text-xs sm:text-sm font-extrabold text-primary-900 mb-2">الاسم</span>
+          <div class="flex-1 flex items-center justify-center">
+            <span class="font-extrabold text-slate-900 leading-relaxed">${escapeHtml(j.ar)}</span>
           </div>
         </div>
-        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-          <span class="block text-[11px] text-slate-500 font-bold mb-1"><span dir="ltr">Volume / Issue N</span></span>
-          <span class="text-lg font-black text-primary-900 font-mono">${live?.issuesCount !== null && live?.issuesCount !== undefined ? escapeHtml(formatNumber(live.issuesCount)) : "متاح عبر البوابة"}</span>
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center text-center">
+          <span class="text-xs sm:text-sm font-extrabold text-primary-900 mb-2" dir="ltr">Journal</span>
+          <div class="flex-1 flex items-center justify-center">
+            <span class="font-bold text-slate-800 leading-relaxed" dir="ltr">${escapeHtml(j.en)}</span>
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center text-center">
+          <span class="text-xs sm:text-sm font-extrabold text-primary-900 mb-2" dir="ltr">ISSN info</span>
+          <div class="flex-1 flex flex-col items-center justify-center gap-1 text-xs">
+            <div class="flex items-center justify-center gap-1.5" dir="ltr">
+              <span class="font-semibold text-slate-500">Print:</span>
+              <span class="font-mono font-bold text-primary-800" dir="auto">${escapeHtml(live?.printIssn || "غير مدرج")}</span>
+            </div>
+            <div class="flex items-center justify-center gap-1.5" dir="ltr">
+              <span class="font-semibold text-slate-500">e-ISSN:</span>
+              <span class="font-mono font-bold text-primary-800" dir="auto">${escapeHtml(live?.eIssn || "غير مدرج")}</span>
+            </div>
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center text-center">
+          <span class="text-xs sm:text-sm font-extrabold text-primary-900 mb-2" dir="ltr">Volume / Issue N</span>
+          <div class="flex-1 flex items-center justify-center">
+            <span class="text-xl font-black text-primary-900 font-mono">${live?.issuesCount !== null && live?.issuesCount !== undefined ? escapeHtml(formatNumber(live.issuesCount)) : "متاح عبر البوابة"}</span>
+          </div>
         </div>
       </div>
     `;
