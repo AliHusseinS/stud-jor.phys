@@ -165,6 +165,7 @@
       // Close IASJ autocomplete dropdown when clicking outside
       const wrap = document.getElementById("search-input-wrapper");
       if (wrap && !wrap.contains(e.target)) {
+        cancelPendingRemoteSuggestions();
         hideIasjAutocomplete();
       }
     });
@@ -172,6 +173,7 @@
     // Escape closes dropdowns & modals
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        cancelPendingRemoteSuggestions();
         hideIasjAutocomplete();
         toggleModal("modal-history", false);
         toggleModal("modal-about", false);
@@ -206,7 +208,7 @@
         if (state.autocompleteTimer) clearTimeout(state.autocompleteTimer);
         state.autocompleteTimer = setTimeout(() => {
           renderIasjAutocomplete(trimmed);
-        }, 120);
+        }, 60);
 
         scheduleRemoteSuggestions(trimmed);
       });
@@ -520,7 +522,7 @@
 
   function scheduleRemoteSuggestions(query) {
     cancelPendingRemoteSuggestions();
-    if (!query || query.length < 4 || normalizeIssnInput(query) || state.selectedIasj) {
+    if (!query || query.length < 3 || normalizeIssnInput(query) || state.selectedIasj) {
       return;
     }
 
@@ -536,8 +538,7 @@
       const current = (input ? input.value : "").trim();
       if (current !== query || state.isLoading || state.selectedIasj) return;
 
-      const spin = document.getElementById("autocomplete-loading");
-      if (spin) spin.classList.remove("hidden");
+      renderIasjAutocomplete(query, null, true);
 
       const controller = new AbortController();
       state.remoteSuggestController = controller;
@@ -545,14 +546,19 @@
         const res = await callWorkerApi({ action: "suggest_journals", query }, controller.signal);
         if (seq !== state.remoteSuggestSeq || state.isLoading) return;
         const list = Array.isArray(res?.suggestions) ? res.suggestions : [];
-        if (state.suggestCache.size > 40) state.suggestCache.clear();
+        if (state.suggestCache.size > 60) state.suggestCache.clear();
         state.suggestCache.set(cacheKey, list);
         const stillSame = ((document.getElementById("journal-query-input")?.value) || "").trim() === query;
         if (stillSame && !state.selectedIasj) {
           renderIasjAutocomplete(query, list, false);
         }
       } catch {
-        // Ignore aborted or transient suggestion fetch errors
+        if (seq === state.remoteSuggestSeq) {
+          const stillSame = ((document.getElementById("journal-query-input")?.value) || "").trim() === query;
+          if (stillSame && !state.selectedIasj) {
+            renderIasjAutocomplete(query, [], false);
+          }
+        }
       } finally {
         if (seq === state.remoteSuggestSeq) {
           const sp = document.getElementById("autocomplete-loading");
@@ -562,7 +568,7 @@
           }
         }
       }
-    }, 420);
+    }, 200);
   }
 
   function pickSuggestedJournal(title, issn) {
@@ -605,7 +611,13 @@
 
     const totalCount = iasjMatches.length + remoteMatches.length;
     if (totalCount === 0) {
-      hideIasjAutocomplete();
+      if (showLoading) {
+        if (spin) spin.classList.remove("hidden");
+        list.innerHTML = `<div class="px-4 py-3 text-xs text-slate-500 text-center">جاري البحث عن المجلات المقترحة...</div>`;
+        dropdown.classList.remove("hidden");
+      } else {
+        hideIasjAutocomplete();
+      }
       return;
     }
 
