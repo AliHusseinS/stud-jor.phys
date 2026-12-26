@@ -1014,8 +1014,10 @@
       <!-- 1. الربع التصنيفي -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-bold text-slate-500">الربع التصنيفي (Quartile)</span>
-          <i class="fa-solid fa-ranking-star text-primary-600"></i>
+          <span class="text-xs font-bold text-slate-500">تقع ضمن الربع :</span>
+          <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
+            <i class="fa-solid fa-chart-simple"></i>
+          </span>
         </div>
         <div class="flex items-center gap-3">
           <span class="inline-flex items-center justify-center min-w-[60px] h-12 px-3 rounded-2xl text-xl sm:text-2xl font-black font-mono ${qInfo.cls}">
@@ -1034,8 +1036,10 @@
       <!-- 2. تغطية سكوباس -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-bold text-slate-500">تغطية سكوباس (Coverage)</span>
-          <i class="fa-solid ${sc.isCovered ? "fa-circle-check text-primary-700" : "fa-ban text-slate-700"}"></i>
+          <span class="text-xs font-bold text-slate-500">تغطية سكوباس</span>
+          <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
+            <i class="fa-solid fa-chart-simple"></i>
+          </span>
         </div>
         <div>
           <div class="text-sm sm:text-base font-black ${sc.isCovered ? "text-primary-900" : "text-slate-900"}">
@@ -1045,11 +1049,13 @@
         </div>
       </div>
 
-      <!-- 3. معامل CiteScore -->
+      <!-- 3. معامل التأثير / Cs -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-bold text-slate-500">CiteScore الرسمي</span>
-          <i class="fa-solid fa-chart-simple text-primary-700"></i>
+          <span class="text-xs font-bold text-slate-500">معامل التأثير / Cs</span>
+          <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
+            <i class="fa-solid fa-chart-simple"></i>
+          </span>
         </div>
         <div>
           <div class="flex items-baseline gap-2">
@@ -1062,11 +1068,13 @@
         </div>
       </div>
 
-      <!-- 4. مؤشرات SJR و SNIP -->
+      <!-- 4. SJR / SNIP -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-bold text-slate-500">مؤشرات SJR &amp; SNIP</span>
-          <i class="fa-solid fa-arrow-trend-up text-primary-700"></i>
+          <span class="text-xs font-bold text-slate-500">SJR / SNIP</span>
+          <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
+            <i class="fa-solid fa-chart-simple"></i>
+          </span>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
