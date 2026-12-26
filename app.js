@@ -33,6 +33,8 @@
     remoteSuggestController: null,
     remoteSuggestSeq: 0,
     suggestCache: new Map(),
+    predatoryAnimTimers: [],
+    predatoryAnimSeq: 0,
     activeRequestSeq: 0
   };
 
@@ -573,6 +575,7 @@
 
   function pickSuggestedJournal(title, issn) {
     clearIasjSelection();
+    stopPredatoryAuditAnimation();
     cancelPendingRemoteSuggestions();
     hideIasjAutocomplete();
     setQueryInput(title || issn || "");
@@ -724,6 +727,7 @@
   }
 
   function resetToHome() {
+    stopPredatoryAuditAnimation();
     cancelPendingRemoteSuggestions();
     clearIasjSelection();
     setQueryInput("");
@@ -755,6 +759,7 @@
       return;
     }
 
+    stopPredatoryAuditAnimation();
     cancelPendingRemoteSuggestions();
     hideIasjAutocomplete();
 
@@ -1460,71 +1465,332 @@
     `;
   }
 
+  function stopPredatoryAuditAnimation() {
+    state.predatoryAnimSeq++;
+    if (Array.isArray(state.predatoryAnimTimers)) {
+      for (const tid of state.predatoryAnimTimers) {
+        clearTimeout(tid);
+      }
+    }
+    state.predatoryAnimTimers = [];
+  }
+
+  function detectPredatoryDbCategory(hit) {
+    if (!hit?.isPredatory) return "";
+    const url = String(hit.sourceUrl || "").toLowerCase();
+    const name = String(hit.sourceName || "").toLowerCase();
+    if (url.includes("rdd.edu.iq") || name.includes("وزارة التعليم العالي")) return "mohesr";
+    if (url.includes("beallslist.net") || name.includes("beall") || name.includes("بيل")) return "beall";
+    if (url.includes("predatoryjournals.org") || name.includes("predatory")) return "predatory";
+    return "predatory";
+  }
+
   function renderPredatoryAuditCard(res) {
+    stopPredatoryAuditAnimation();
+    const animSeq = state.predatoryAnimSeq;
     const card = document.getElementById("predatory-audit-card");
-    const sources = (typeof PREDATORY_VERIFICATION_SOURCES !== "undefined" && Array.isArray(PREDATORY_VERIFICATION_SOURCES))
-      ? PREDATORY_VERIFICATION_SOURCES
-      : [];
+    if (!card) return;
 
     const hitJ = res.predatoryJournal;
     const hitP = res.predatoryPublisher;
     const anyHit = Boolean(hitJ?.isPredatory || hitP?.isPredatory);
 
-    const matchesSource = (hit, src) => {
-      if (!hit?.isPredatory) return false;
-      if (hit.sourceName && hit.sourceName === src.name) return true;
-      if (hit.sourceUrl && src.url && hit.sourceUrl.replace(/\/+$/, "") === src.url.replace(/\/+$/, "")) return true;
-      return false;
-    };
+    const hitCategories = new Set([
+      detectPredatoryDbCategory(hitJ),
+      detectPredatoryDbCategory(hitP)
+    ].filter(Boolean));
 
-    const rowsHtml = sources.map(src => {
-      const matchedThis = matchesSource(hitJ, src) || matchesSource(hitP, src);
-      const safeUrl = sanitizeUrl(src.url);
-      return `
-        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${matchedThis ? "bg-slate-100 border-primary-900" : "bg-slate-50/70 border-slate-200/80"}">
-          <div class="flex items-center gap-2 min-w-0">
-            <i class="fa-solid ${matchedThis ? "fa-circle-xmark text-primary-900" : "fa-circle-check text-primary-700"} text-sm shrink-0"></i>
-            <span class="text-xs font-bold ${matchedThis ? "text-slate-900" : "text-slate-700"} truncate">${escapeHtml(src.name)}</span>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${matchedThis ? "bg-primary-900 text-white" : "bg-primary-50 text-primary-800 border border-primary-200"}">
-              ${matchedThis ? "غير معتمدة" : "سليمة"}
-            </span>
-            ${safeUrl ? `
-              <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" title="فتح المصدر الرسمي" class="text-slate-400 hover:text-primary-700 transition">
-                <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
-              </a>
-            ` : ""}
-          </div>
-        </div>
-      `;
-    }).join("");
+    const detectedDatabases = [];
+    const detectedLinks = [];
+    for (const hit of [hitJ, hitP]) {
+      if (!hit?.isPredatory) continue;
+      const cleanName = String(hit.sourceName || "").replace(/\s+/g, " ").trim();
+      if (cleanName && !detectedDatabases.includes(cleanName)) {
+        detectedDatabases.push(cleanName);
+      }
+      const safeUrl = sanitizeUrl(hit.sourceUrl);
+      if (safeUrl && !detectedLinks.some(l => l.url === safeUrl)) {
+        detectedLinks.push({ label: cleanName || "المصدر الرسمي", url: safeUrl });
+      }
+    }
+    const dbNamesText = detectedDatabases.join(" و ");
+
+    const ringRadius = 74;
+    const circumference = 2 * Math.PI * ringRadius;
 
     card.innerHTML = `
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl ${anyHit ? "bg-primary-900 text-white border-primary-900" : "bg-primary-50 text-primary-800 border-primary-200"} border flex items-center justify-center">
-            <i class="fa-solid ${anyHit ? "fa-triangle-exclamation" : "fa-shield-halved"}"></i>
+          <div id="pred-header-icon" class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center transition-colors duration-300">
+            <i class="fa-solid fa-shield-halved"></i>
           </div>
           <div>
             <h3 class="text-sm sm:text-base font-extrabold text-slate-900">فحص القوائم المفترسة والمرفوضة (6 مصادر)</h3>
             <p class="text-[11px] text-slate-500">تدقيق تلقائي لاسم المجلة ودار النشر مع التحديث السحابي</p>
           </div>
         </div>
-        <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${anyHit ? "bg-primary-900 text-white border border-primary-900" : "bg-primary-50 text-primary-800 border border-primary-200"}">
-          ${anyHit ? "غير معتمدة" : "سليمة 100%"}
+        <span id="pred-audit-badge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-primary-50 text-primary-800 border border-primary-200 inline-flex items-center gap-1.5 transition-all duration-300 shrink-0">
+          <i class="fa-solid fa-circle-notch fa-spin text-[10px]"></i>
+          <span>جاري الفحص...</span>
         </span>
       </div>
 
-      ${anyHit ? `
-        <div class="p-3.5 rounded-2xl bg-slate-100 border border-slate-300 text-xs text-slate-900 space-y-1.5">
-          ${hitJ?.isPredatory ? `<div><strong>• تطابق اسم المجلة:</strong> ${escapeHtml(hitJ.name)} — <em>${escapeHtml(hitJ.sourceName)}</em></div>` : ""}
-          ${hitP?.isPredatory ? `<div><strong>• تطابق دار النشر:</strong> ${escapeHtml(hitP.name)} — <em>${escapeHtml(hitP.sourceName)}</em></div>` : ""}
-        </div>
-      ` : ""}
+      <div class="flex flex-col items-center justify-center py-2 space-y-4">
+        <!-- دائرة الفحص التفاعلية -->
+        <div class="relative w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center">
+          <div id="pred-halo" class="audit-halo-pulse absolute inset-2 rounded-full bg-primary-100/70 blur-md pointer-events-none"></div>
+          <svg class="w-full h-full -rotate-90 relative z-10" viewBox="0 0 180 180" aria-hidden="true">
+            <defs>
+              <linearGradient id="predScanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#0284c7" />
+                <stop offset="100%" stop-color="#082f49" />
+              </linearGradient>
+            </defs>
+            <!-- حلقة مسح دوارة خارجية -->
+            <circle id="pred-orbit" cx="90" cy="90" r="84" fill="none" stroke="#bae6fd" stroke-width="2" stroke-dasharray="28 18 10 18" stroke-linecap="round" class="audit-orbit-ring" />
+            <!-- المسار الدائري الخلفي -->
+            <circle cx="90" cy="90" r="${ringRadius}" fill="#ffffff" stroke="#e2e8f0" stroke-width="10" />
+            <!-- قوس التقدم الدائري -->
+            <circle id="pred-ring-arc"
+                    cx="90" cy="90" r="${ringRadius}"
+                    fill="none"
+                    stroke="url(#predScanGrad)"
+                    stroke-width="10"
+                    stroke-linecap="round"
+                    stroke-dasharray="${circumference.toFixed(2)}"
+                    stroke-dashoffset="${circumference.toFixed(2)}"
+                    class="audit-ring-arc" />
+          </svg>
 
-      <div class="space-y-2">${rowsHtml}</div>
+          <!-- المعلومات داخل دائرة الفحص -->
+          <div class="absolute inset-0 z-20 flex flex-col items-center justify-center text-center px-5">
+            <div id="pred-ring-icon-wrap" class="w-9 h-9 rounded-full bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center mb-1.5 transition-all duration-300">
+              <i id="pred-ring-icon" class="fa-solid fa-shield-halved text-sm"></i>
+            </div>
+            <div id="pred-ring-percent" class="text-2xl sm:text-3xl font-black text-primary-900 font-mono leading-none">0%</div>
+            <div id="pred-ring-sublabel" class="text-[11px] font-extrabold text-slate-600 mt-1.5 leading-tight">بدء الفحص</div>
+          </div>
+        </div>
+
+        <!-- نص المرحلة الحالية + شريط التحميل الاحترافي -->
+        <div class="w-full space-y-2.5">
+          <div id="pred-stage-box" class="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-center gap-2 text-center transition-all duration-300">
+            <i id="pred-stage-dot" class="fa-solid fa-circle-notch fa-spin text-primary-700 text-xs shrink-0"></i>
+            <span id="pred-stage-text" class="text-xs sm:text-sm font-bold text-slate-800 audit-step-enter">يتم التحقق الآن من المجلة...</span>
+          </div>
+
+          <!-- شريط التقدم -->
+          <div class="space-y-1.5">
+            <div class="w-full h-3 rounded-full bg-slate-100 border border-slate-200 overflow-hidden relative shadow-inner">
+              <div id="pred-progress-fill" class="audit-progress-fill h-full rounded-full bg-gradient-to-l from-primary-600 via-primary-800 to-primary-900 relative overflow-hidden" style="width: 4%;">
+                <div id="pred-progress-shimmer" class="audit-shimmer absolute inset-0"></div>
+              </div>
+            </div>
+
+            <!-- مؤشرات القواعد الثلاث -->
+            <div class="grid grid-cols-3 gap-1.5 pt-1">
+              <div id="pred-pill-mohesr" class="px-2 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-500 flex items-center justify-center gap-1 transition-all duration-300 text-center">
+                <i class="fa-regular fa-circle text-[9px] shrink-0"></i>
+                <span class="truncate">التعليم العالي</span>
+              </div>
+              <div id="pred-pill-beall" class="px-2 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-500 flex items-center justify-center gap-1 transition-all duration-300 text-center">
+                <i class="fa-regular fa-circle text-[9px] shrink-0"></i>
+                <span class="truncate">Beall's</span>
+              </div>
+              <div id="pred-pill-predatory" class="px-2 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-500 flex items-center justify-center gap-1 transition-all duration-300 text-center">
+                <i class="fa-regular fa-circle text-[9px] shrink-0"></i>
+                <span class="truncate">Predatory</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- تفاصيل النتيجة النهائية بعد اكتمال الفحص -->
+        <div id="pred-final-details" class="hidden w-full"></div>
+      </div>
     `;
+
+    const setPillState = (key, mode) => {
+      const el = document.getElementById(`pred-pill-${key}`);
+      if (!el) return;
+      const icon = el.querySelector("i");
+      if (mode === "scanning") {
+        el.className = "px-2 py-1.5 rounded-xl bg-primary-50 border border-primary-300 text-[10px] font-extrabold text-primary-900 flex items-center justify-center gap-1 transition-all duration-300 text-center shadow-sm";
+        if (icon) icon.className = "fa-solid fa-circle-notch fa-spin text-primary-700 text-[9px] shrink-0";
+      } else if (mode === "clean") {
+        el.className = "px-2 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[10px] font-extrabold text-emerald-800 flex items-center justify-center gap-1 transition-all duration-300 text-center";
+        if (icon) icon.className = "fa-solid fa-circle-check text-emerald-600 text-[10px] shrink-0";
+      } else if (mode === "flagged") {
+        el.className = "px-2 py-1.5 rounded-xl bg-rose-50 border border-rose-300 text-[10px] font-extrabold text-rose-800 flex items-center justify-center gap-1 transition-all duration-300 text-center";
+        if (icon) icon.className = "fa-solid fa-circle-xmark text-rose-600 text-[10px] shrink-0";
+      }
+    };
+
+    const setProgress = (pct, ringSublabel, stageMsg) => {
+      const arc = document.getElementById("pred-ring-arc");
+      const pctEl = document.getElementById("pred-ring-percent");
+      const subEl = document.getElementById("pred-ring-sublabel");
+      const bar = document.getElementById("pred-progress-fill");
+      const msgEl = document.getElementById("pred-stage-text");
+
+      const clamped = Math.max(0, Math.min(100, pct));
+      if (arc) arc.style.strokeDashoffset = (circumference * (1 - clamped / 100)).toFixed(2);
+      if (pctEl) pctEl.textContent = `${clamped}%`;
+      if (subEl && ringSublabel) subEl.textContent = ringSublabel;
+      if (bar) bar.style.width = `${clamped}%`;
+      if (msgEl && stageMsg) {
+        msgEl.classList.remove("audit-step-enter");
+        void msgEl.offsetWidth;
+        msgEl.textContent = stageMsg;
+        msgEl.classList.add("audit-step-enter");
+      }
+    };
+
+    const steps = [
+      { delay: 60, pct: 16, sub: "بدء التحقق", msg: "يتم التحقق الآن من المجلة..." },
+      { delay: 540, pct: 36, sub: "فحص شامل", msg: "فحص المجلة ضمن المجلات المفترسة والمزيفة والتجارية..." },
+      {
+        delay: 1080,
+        pct: 58,
+        sub: "التعليم العالي",
+        msg: "يتم الفحص في قاعدة بيانات وزارة التعليم العالي...",
+        onEnter: () => setPillState("mohesr", "scanning")
+      },
+      {
+        delay: 1620,
+        pct: 78,
+        sub: "Beall's List",
+        msg: "يتم الفحص في قاعدة بيانات Beall's...",
+        onEnter: () => {
+          setPillState("mohesr", hitCategories.has("mohesr") ? "flagged" : "clean");
+          setPillState("beall", "scanning");
+        }
+      },
+      {
+        delay: 2140,
+        pct: 94,
+        sub: "Predatory",
+        msg: "يتم الفحص في قاعدة بيانات Predatory...",
+        onEnter: () => {
+          setPillState("beall", hitCategories.has("beall") ? "flagged" : "clean");
+          setPillState("predatory", "scanning");
+        }
+      },
+      {
+        delay: 2660,
+        pct: 100,
+        sub: anyHit ? "غير معتمدة" : "المجلة معتمدة",
+        msg: anyHit ? "اكتمل الفحص — تم رصد تنبيه!" : "اكتمل الفحص — المجلة معتمدة",
+        onEnter: () => {
+          setPillState("predatory", hitCategories.has("predatory") ? "flagged" : "clean");
+
+          const arc = document.getElementById("pred-ring-arc");
+          const orbit = document.getElementById("pred-orbit");
+          const halo = document.getElementById("pred-halo");
+          const iconWrap = document.getElementById("pred-ring-icon-wrap");
+          const iconEl = document.getElementById("pred-ring-icon");
+          const pctEl = document.getElementById("pred-ring-percent");
+          const subEl = document.getElementById("pred-ring-sublabel");
+          const bar = document.getElementById("pred-progress-fill");
+          const shimmer = document.getElementById("pred-progress-shimmer");
+          const badge = document.getElementById("pred-audit-badge");
+          const headerIcon = document.getElementById("pred-header-icon");
+          const stageBox = document.getElementById("pred-stage-box");
+          const stageDot = document.getElementById("pred-stage-dot");
+          const stageText = document.getElementById("pred-stage-text");
+          const finalDetails = document.getElementById("pred-final-details");
+
+          if (orbit) orbit.style.opacity = "0";
+          if (shimmer) shimmer.classList.add("hidden");
+
+          if (anyHit) {
+            if (arc) arc.setAttribute("stroke", "#dc2626");
+            if (halo) {
+              halo.classList.remove("audit-halo-pulse", "bg-primary-100/70");
+              halo.classList.add("bg-rose-100/80");
+            }
+            if (iconWrap) iconWrap.className = "w-10 h-10 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mb-1.5 audit-pop-in";
+            if (iconEl) iconEl.className = "fa-solid fa-triangle-exclamation text-base";
+            if (pctEl) pctEl.className = "text-2xl sm:text-3xl font-black text-rose-700 font-mono leading-none";
+            if (subEl) subEl.className = "text-xs font-black text-rose-700 mt-1.5 leading-tight";
+            if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-rose-500 to-rose-700";
+            if (headerIcon) headerIcon.className = "w-9 h-9 rounded-xl bg-rose-600 text-white border border-rose-600 flex items-center justify-center transition-colors duration-300";
+            if (badge) {
+              badge.className = "px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-600 text-white border border-rose-600 inline-flex items-center gap-1 shrink-0 audit-pop-in";
+              badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-[10px]"></i><span>غير معتمدة</span>`;
+            }
+            if (stageBox) stageBox.className = "px-3.5 py-3 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center gap-2 text-center";
+            if (stageDot) stageDot.className = "fa-solid fa-circle-xmark text-rose-600 text-sm shrink-0";
+            if (stageText) {
+              stageText.className = "text-xs sm:text-sm font-extrabold text-rose-900 audit-step-enter";
+              stageText.textContent = "اكتمل الفحص — المجلة غير معتمدة";
+            }
+            if (finalDetails) {
+              finalDetails.classList.remove("hidden");
+              finalDetails.innerHTML = `
+                <div class="p-3.5 rounded-2xl bg-rose-50/80 border border-rose-200 text-xs text-rose-950 space-y-2 audit-step-enter">
+                  <div class="font-bold leading-relaxed">
+                    المجلة غير معتمدة وذلك بسبب ظهورها في قاعدة بيانات:
+                    <span class="font-black text-rose-700">${escapeHtml(dbNamesText || "القوائم المفترسة والمرفوضة")}</span>
+                  </div>
+                  ${hitJ?.isPredatory ? `<div class="text-[11px] text-rose-900">• <strong>المجلة المرصودة:</strong> ${escapeHtml(hitJ.name)}</div>` : ""}
+                  ${hitP?.isPredatory ? `<div class="text-[11px] text-rose-900">• <strong>دار النشر المرصودة:</strong> ${escapeHtml(hitP.name)}</div>` : ""}
+                  ${detectedLinks.length > 0 ? `
+                    <div class="flex flex-wrap gap-2 pt-1">
+                      ${detectedLinks.map(l => `
+                        <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-bold transition">
+                          <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                          <span>التحقق من المصدر الرسمي</span>
+                        </a>
+                      `).join("")}
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }
+          } else {
+            if (arc) arc.setAttribute("stroke", "#059669");
+            if (halo) {
+              halo.classList.remove("audit-halo-pulse", "bg-primary-100/70");
+              halo.classList.add("bg-emerald-100/75");
+            }
+            if (iconWrap) iconWrap.className = "w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mb-1.5 audit-pop-in";
+            if (iconEl) iconEl.className = "fa-solid fa-circle-check text-lg";
+            if (pctEl) pctEl.className = "text-2xl sm:text-3xl font-black text-emerald-700 font-mono leading-none";
+            if (subEl) subEl.className = "text-xs font-black text-emerald-700 mt-1.5 leading-tight";
+            if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-emerald-500 to-emerald-700";
+            if (headerIcon) headerIcon.className = "w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center transition-colors duration-300";
+            if (badge) {
+              badge.className = "px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1 shrink-0 audit-pop-in";
+              badge.innerHTML = `<i class="fa-solid fa-circle-check text-[10px]"></i><span>سليمة 100%</span>`;
+            }
+            if (stageBox) stageBox.className = "px-3.5 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center gap-2 text-center";
+            if (stageDot) stageDot.className = "fa-solid fa-circle-check text-emerald-600 text-sm shrink-0";
+            if (stageText) {
+              stageText.className = "text-xs sm:text-sm font-extrabold text-emerald-900 audit-step-enter";
+              stageText.textContent = "اكتمل الفحص — المجلة معتمدة";
+            }
+            if (finalDetails) {
+              finalDetails.classList.remove("hidden");
+              finalDetails.innerHTML = `
+                <div class="px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 text-center font-semibold audit-step-enter">
+                  لم يُرصد أي تطابق في قواعد بيانات وزارة التعليم العالي أو Beall's أو Predatory.
+                </div>
+              `;
+            }
+          }
+        }
+      }
+    ];
+
+    for (const step of steps) {
+      const tid = setTimeout(() => {
+        if (animSeq !== state.predatoryAnimSeq) return;
+        setProgress(step.pct, step.sub, step.msg);
+        if (typeof step.onEnter === "function") step.onEnter();
+      }, step.delay);
+      state.predatoryAnimTimers.push(tid);
+    }
   }
 
   function renderIasjResultCard(res) {
