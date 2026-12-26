@@ -979,23 +979,23 @@
         section.classList.remove("hidden");
         qCard.classList.add("hidden");
         grid.innerHTML = `
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-            <div class="text-xs font-bold text-slate-500 mb-1">مجلات نشطة في سكوباس (عينة)</div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center justify-center text-center">
+            <div class="text-xs font-bold text-slate-500 mb-1.5">مجلات نشطة في سكوباس (عينة)</div>
             <div class="text-2xl sm:text-3xl font-black text-primary-900 font-mono">${ps.activeCount}</div>
             <div class="text-[11px] text-slate-500 mt-1">من أصل ${ps.sampleCount} مجلة في العينة</div>
           </div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-            <div class="text-xs font-bold text-slate-500 mb-1">مجلات الربع الأول (Q1)</div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center justify-center text-center">
+            <div class="text-xs font-bold text-slate-500 mb-1.5">مجلات الربع الأول (Q1)</div>
             <div class="text-2xl sm:text-3xl font-black text-primary-800 font-mono">${ps.quartiles.Q1}</div>
             <div class="text-[11px] text-slate-500 mt-1">ضمن العينة المفحوصة</div>
           </div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-            <div class="text-xs font-bold text-slate-500 mb-1">الربع الثاني والثالث (Q2 / Q3)</div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center justify-center text-center">
+            <div class="text-xs font-bold text-slate-500 mb-1.5">الربع الثاني والثالث (Q2 / Q3)</div>
             <div class="text-2xl sm:text-3xl font-black text-primary-700 font-mono">${ps.quartiles.Q2} / ${ps.quartiles.Q3}</div>
             <div class="text-[11px] text-slate-500 mt-1">Q2: ${ps.quartiles.Q2} • Q3: ${ps.quartiles.Q3}</div>
           </div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-            <div class="text-xs font-bold text-slate-500 mb-1">متوقفة التغطية (عينة)</div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center justify-center text-center">
+            <div class="text-xs font-bold text-slate-500 mb-1.5">متوقفة التغطية (عينة)</div>
             <div class="text-2xl sm:text-3xl font-black text-slate-800 font-mono">${ps.discontinuedCount}</div>
             <div class="text-[11px] text-slate-500 mt-1">تغطية متوقفة في سكوباس</div>
           </div>
@@ -1024,16 +1024,19 @@
       coverageRangeShort = sc.coverageYearsAr || "";
     }
 
+    const primaryCsVal = sc.citeScoreTracker || sc.citeScore || "—";
+    const primaryCsYear = sc.citeScoreTracker ? sc.citeScoreTrackerYear : sc.citeScoreYear;
+
     grid.innerHTML = `
-      <!-- 1. الربع التصنيفي -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
-        <div class="flex items-center justify-between gap-2 mb-3">
-          <span class="text-xs font-bold text-slate-500">تقع ضمن الربع :</span>
+      <!-- 1. تقع ضمن الربع -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
+        <div class="flex items-center justify-center gap-2 mb-3">
           <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
             <i class="fa-solid fa-chart-simple"></i>
           </span>
+          <span class="text-xs font-bold text-slate-500">تقع ضمن الربع :</span>
         </div>
-        <div class="flex items-center justify-center py-1">
+        <div class="flex-1 flex items-center justify-center py-1">
           <span class="inline-flex items-center justify-center min-w-[72px] h-14 px-5 rounded-2xl text-2xl sm:text-3xl font-black font-mono ${qInfo.cls}">
             ${escapeHtml(sc.bestQuartile || "—")}
           </span>
@@ -1041,59 +1044,61 @@
       </div>
 
       <!-- 2. تغطية سكوباس -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-bold text-slate-500">تغطية سكوباس</span>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
+        <div class="flex items-center justify-center gap-2 mb-3">
           <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
             <i class="fa-solid fa-chart-simple"></i>
           </span>
+          <span class="text-xs font-bold text-slate-500">تغطية سكوباس</span>
         </div>
-        <div>
+        <div class="flex-1 flex flex-col items-center justify-center">
           <div class="text-sm sm:text-base font-black ${sc.isCovered ? "text-primary-900" : "text-slate-900"}">
             ${sc.isCovered ? "ضمن تصنيف سكوباس" : "تغطية متوقفة"}
           </div>
-          ${coverageRangeShort ? `<div class="text-xs font-semibold text-slate-600 mt-1">${escapeHtml(coverageRangeShort)}</div>` : ""}
+          ${coverageRangeShort ? `<div class="text-xs font-semibold text-slate-600 mt-1.5">${escapeHtml(coverageRangeShort)}</div>` : ""}
         </div>
       </div>
 
       <!-- 3. معامل التأثير / Cs -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-bold text-slate-500">معامل التأثير / Cs</span>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
+        <div class="flex items-center justify-center gap-2 mb-3">
           <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
             <i class="fa-solid fa-chart-simple"></i>
           </span>
+          <span class="text-xs font-bold text-slate-500">معامل التأثير / Cs</span>
         </div>
-        <div>
-          <div class="flex items-baseline gap-2">
-            <span class="text-2xl sm:text-3xl font-black text-primary-900 font-mono">${escapeHtml(sc.citeScore || sc.citeScoreTracker || "—")}</span>
-            ${sc.citeScoreYear ? `<span class="text-xs font-bold text-slate-400 font-mono">(${escapeHtml(sc.citeScoreYear)})</span>` : ""}
+        <div class="flex-1 flex flex-col items-center justify-center">
+          <div class="flex items-baseline justify-center gap-1.5" dir="ltr">
+            <span class="text-2xl sm:text-3xl font-black text-primary-900 font-mono">${escapeHtml(primaryCsVal)}</span>
+            ${primaryCsYear ? `<span class="text-xs font-bold text-slate-400 font-mono">(${escapeHtml(primaryCsYear)})</span>` : ""}
           </div>
-          <div class="text-[11px] text-slate-600 mt-1 font-mono">
-            ${sc.citeScoreTracker ? `Tracker ${escapeHtml(sc.citeScoreTrackerYear)}: <strong class="text-primary-800">${escapeHtml(sc.citeScoreTracker)}</strong>` : "لا يوجد Tracker نشط"}
+          <div class="text-[11px] font-semibold text-slate-600 mt-1.5 font-mono">
+            ${sc.citeScoreTracker ? `Cs Tracker ${escapeHtml(sc.citeScoreTrackerYear)}` : "لا يوجد Cs Tracker نشط"}
           </div>
         </div>
       </div>
 
       <!-- 4. SJR / SNIP -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-bold text-slate-500">SJR / SNIP</span>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
+        <div class="flex items-center justify-center gap-2 mb-3">
           <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
             <i class="fa-solid fa-chart-simple"></i>
           </span>
+          <span class="text-xs font-bold text-slate-500">SJR / SNIP</span>
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
-            <div class="text-[10px] font-bold text-slate-500">SJR ${sc.sjrYear ? `(${escapeHtml(sc.sjrYear)})` : ""}</div>
-            <div class="text-sm sm:text-base font-black text-slate-900 font-mono">${escapeHtml(sc.sjr || "—")}</div>
+        <div class="flex-1 w-full flex flex-col items-center justify-center">
+          <div class="grid grid-cols-2 gap-2 w-full">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
+              <div class="text-[10px] font-bold text-slate-500">SJR ${sc.sjrYear ? `(${escapeHtml(sc.sjrYear)})` : ""}</div>
+              <div class="text-sm sm:text-base font-black text-slate-900 font-mono">${escapeHtml(sc.sjr || "—")}</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
+              <div class="text-[10px] font-bold text-slate-500">SNIP ${sc.snipYear ? `(${escapeHtml(sc.snipYear)})` : ""}</div>
+              <div class="text-sm sm:text-base font-black text-slate-900 font-mono">${escapeHtml(sc.snip || "—")}</div>
+            </div>
           </div>
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
-            <div class="text-[10px] font-bold text-slate-500">SNIP ${sc.snipYear ? `(${escapeHtml(sc.snipYear)})` : ""}</div>
-            <div class="text-sm sm:text-base font-black text-slate-900 font-mono">${escapeHtml(sc.snip || "—")}</div>
-          </div>
+          ${sc.citationCount ? `<div class="text-[10px] text-slate-500 mt-1.5 font-mono text-center">Citations: ${escapeHtml(formatNumber(sc.citationCount))} • Docs: ${escapeHtml(formatNumber(sc.scholarlyOutput))}</div>` : ""}
         </div>
-        ${sc.citationCount ? `<div class="text-[10px] text-slate-500 mt-1.5 font-mono">Citations: ${escapeHtml(formatNumber(sc.citationCount))} • Docs: ${escapeHtml(formatNumber(sc.scholarlyOutput))}</div>` : ""}
       </div>
     `;
 
@@ -1431,7 +1436,7 @@
                       ${m.isCovered ? "مستمرة" : "متوقفة"}
                     </span>
                   </td>
-                  <td class="py-3 px-3 text-center font-mono font-bold text-slate-800">${escapeHtml(m.citeScore || m.citeScoreTracker || "—")}</td>
+                  <td class="py-3 px-3 text-center font-mono font-bold text-slate-800">${escapeHtml(m.citeScoreTracker || m.citeScore || "—")}</td>
                   <td class="py-3 px-3 text-center">
                     <span class="inline-block px-2 py-0.5 rounded-md border text-[10px] font-black font-mono ${qs.chipCls}">
                       ${escapeHtml(m.bestQuartile || "—")}
@@ -1519,9 +1524,9 @@
             <td style="border:1px solid #334155;padding:7px;">${sc ? `${escapeHtml(sc.coverageStatusAr)} — ${escapeHtml(sc.coverageYearsAr)}` : ((res.scopusAuthBlocked || res.upstreamUnavailable) ? "تعذر التحقق من سكوباس حالياً (بانتظار إكمال تفعيل ربط الخادم)" : "غير مفهرسة في سكوباس")}</td>
           </tr>
           <tr>
-            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">الربع التصنيفي ومعامل CiteScore</th>
+            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">الربع التصنيفي ومعامل التأثير (Cs Tracker)</th>
             <td style="border:1px solid #334155;padding:7px;">
-              ${sc ? `Quartile: <strong>${escapeHtml(sc.bestQuartile || "—")}</strong> (${sc.bestPercentile !== null ? escapeHtml(sc.bestPercentile) + "%" : "—"}) | CiteScore: ${escapeHtml(sc.citeScore || "—")} | SJR: ${escapeHtml(sc.sjr || "—")} | SNIP: ${escapeHtml(sc.snip || "—")}` : "—"}
+              ${sc ? `Quartile: <strong>${escapeHtml(sc.bestQuartile || "—")}</strong> | Cs Tracker: <strong>${escapeHtml(sc.citeScoreTracker || sc.citeScore || "—")}</strong> | SJR: ${escapeHtml(sc.sjr || "—")} | SNIP: ${escapeHtml(sc.snip || "—")}` : "—"}
             </td>
           </tr>
           <tr>
