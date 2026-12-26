@@ -902,8 +902,16 @@
     const verdict = computeVerdict(res);
     renderVerdictBanner(res, verdict);
     renderScopusMetricsAndQuartiles(res);
-    renderBiblioDetailsCard(res);
-    renderPredatoryAuditCard(res);
+
+    const detailsGrid = document.getElementById("details-and-predatory-grid");
+    if (verdict.hidePrint) {
+      if (detailsGrid) detailsGrid.classList.add("hidden");
+    } else {
+      if (detailsGrid) detailsGrid.classList.remove("hidden");
+      renderBiblioDetailsCard(res);
+      renderPredatoryAuditCard(res);
+    }
+
     renderIasjResultCard(res);
     renderOtherMatchesCard(res);
     buildPrintableVerificationCard(res, verdict);
