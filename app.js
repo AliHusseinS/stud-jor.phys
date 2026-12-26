@@ -74,11 +74,11 @@
 
   function translateAggregationType(type) {
     const t = String(type || "").toLowerCase();
-    if (t === "journal") return "مجلة علمية محكمة (Journal)";
+    if (t === "journal") return "مجلة عالمية";
     if (t === "conferenceproceeding") return "وقائع مؤتمر علمي (Conference Proceeding)";
     if (t === "bookseries") return "سلسلة كتب علمية (Book Series)";
     if (t === "tradejournal") return "دورية مهنية (Trade Journal)";
-    return type ? String(type) : "مجلة علمية";
+    return type ? String(type) : "مجلة عالمية";
   }
 
   function getQuartileStyle(q) {
@@ -859,14 +859,15 @@
       };
     }
 
-    // Priority 6: Scopus API upstream blocked (e.g. Cloudflare IPv6 pending InstToken / Relay Auth)
+    // Priority 6: Scopus API upstream unavailable
     if (res.scopusAuthBlocked || res.upstreamUnavailable) {
       return {
         level: "info",
-        badge: "سليمة في القوائم المفترسة • تعذر اتصال سكوباس",
-        title: "لم تُرصد المجلة في القوائم المفترسة، لكن تعذر استكمال فحص خادم سكوباس حالياً",
-        description: "تم التحقق من قوائم المجلات المفترسة (6 مصادر) وبوابة المجلات العراقية (IASJ) بنجاح. للتحقق من سكوباس، تأكد من تفعيل ربط خادم Elsevier أو استخدم رابط التحقق المباشر أدناه.",
-        icon: "fa-plug-circle-exclamation"
+        badge: "",
+        title: "مجلة عالمية",
+        description: "",
+        hideDisplayTitle: true,
+        icon: "fa-globe"
       };
     }
 
@@ -934,11 +935,13 @@
     card.innerHTML = `
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div class="min-w-0 space-y-1.5">
-          ${verdict.level !== "danger" ? `
+          ${(verdict.level !== "danger" && (verdict.badge || sc?.bestQuartile)) ? `
             <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${badgeBgs[verdict.level] || badgeBgs.neutral}">
-                ${escapeHtml(verdict.badge)}
-              </span>
+              ${verdict.badge ? `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${badgeBgs[verdict.level] || badgeBgs.neutral}">
+                  ${escapeHtml(verdict.badge)}
+                </span>
+              ` : ""}
               ${sc?.bestQuartile ? `
                 <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black font-mono ${qInfo.cls}">
                   Scopus ${escapeHtml(sc.bestQuartile)}
@@ -951,7 +954,7 @@
             : `<h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(displayTitle)}</h2>`
           }
           ${verdict.description ? `<p class="text-xs sm:text-sm opacity-90 leading-relaxed">${escapeHtml(verdict.description)}</p>` : ""}
-          ${verdict.title ? `<div class="text-xs font-semibold text-slate-600 break-words">${escapeHtml(displayTitle)}</div>` : ""}
+          ${(verdict.title && !verdict.hideDisplayTitle) ? `<div class="text-xs font-semibold text-slate-600 break-words">${escapeHtml(displayTitle)}</div>` : ""}
         </div>
 
         <div class="flex shrink-0">
@@ -1448,8 +1451,8 @@
       <h2 style="text-align:center;font-size:16px;font-weight:900;margin:0 0 14px 0;">بطاقة فحص رصانة مجلة علمية</h2>
 
       <div style="border:2px solid #082f49;border-radius:10px;padding:12px 14px;margin-bottom:16px;background:#f8fafc;">
-        <div style="font-size:13px;font-weight:900;margin-bottom:4px;">النتيجة النهائية: ${escapeHtml(verdict.badge)}</div>
-        <div style="font-size:12px;line-height:1.7;">${escapeHtml(verdict.description)}</div>
+        <div style="font-size:13px;font-weight:900;margin-bottom:4px;">النتيجة النهائية: ${escapeHtml(verdict.badge || verdict.title)}</div>
+        ${verdict.description ? `<div style="font-size:12px;line-height:1.7;">${escapeHtml(verdict.description)}</div>` : ""}
       </div>
 
       <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;">
