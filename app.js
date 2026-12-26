@@ -787,36 +787,26 @@
 
     // Priority 2: Publisher Mode
     if (res.mode === "publisher") {
-      if (res.scopusAuthBlocked) {
-        return {
-          level: "info",
-          badge: "سليمة في القوائم المفترسة",
-          title: "دار النشر غير مدرجة في القوائم المفترسة والرفض الوزاري",
-          description: "لم يتم رصد دار النشر في أي من القوائم الست للمجلات ودور النشر المفترسة. (ملاحظة: استعلام قائمة مجلات الدار من سكوباس بانتظار إكمال تفعيل ربط خادم سكوباس).",
-          icon: "fa-shield-halved"
-        };
-      }
       if (res.publisherSummary && res.publisherSummary.activeCount > 0) {
         return {
           level: "success",
-          badge: "دار نشر معتمدة ولديها مجلات في Scopus",
-          title: `دار النشر "${res.query}" غير مفترسة وتمتلك مجلات مفهرسة ونشطة في سكوباس`,
-          description: `تم فحص عينة (${res.publisherSummary.sampleCount} مجلة) منها (${res.publisherSummary.activeCount} مجلة بتغطية مستمرة حالياً). يرجى دائماً فحص المجلة المحددة قبل التقديم.`,
+          badge: "دار نشر ضمن تصنيف Scopus",
+          title: "",
+          description: "",
           icon: "fa-circle-check"
         };
       }
       return {
-        level: "warning",
-        badge: "غير مفترسة — غير ظاهرة في عينة سكوباس",
-        title: `دار النشر "${res.query}" غير مدرجة في القوائم المفترسة، ولم تظهر لها مجلات نشطة بهذا الاسم في سكوباس`,
-        description: "تأكد من كتابة الاسم الإنجليزي الكامل لدار النشر أو افحص اسم المجلة نفسها أو رقم ISSN مباشرة.",
-        icon: "fa-circle-question"
+        level: "neutral",
+        badge: "دار نشر",
+        title: "",
+        description: "",
+        icon: "fa-building-columns"
       };
     }
 
     // Priority 3: Active in Scopus (and optionally also Iraqi IASJ)
     if (sc && sc.isCovered) {
-      const qLabel = sc.bestQuartile ? `ضمن الربع ${sc.bestQuartile}` : "مفهرسة في سكوباس";
       if (hasIasj) {
         return {
           level: "success",
@@ -828,9 +818,9 @@
       }
       return {
         level: "success",
-        badge: `مجلة رصينة ومعتمدة • Scopus ${sc.bestQuartile || "Active"}`,
-        title: `مجلة عالمية رصينة ومعتمدة في مستوعب سكوباس (${qLabel})`,
-        description: `تغطية المجلة في سكوباس مستمرة حالياً (${sc.coverageYearsAr})، ولم يُرصد اسم المجلة أو دار النشر في أي من القوائم الست للمجلات المفترسة أو المرفوضة.`,
+        badge: "مجلة عالمية ضمن تصنيف Scopus",
+        title: "",
+        description: "",
         icon: "fa-circle-check"
       };
     }
@@ -839,11 +829,9 @@
     if (sc && sc.isDiscontinued) {
       return {
         level: "warning",
-        badge: hasIasj ? "متوقفة في سكوباس • مدرجة محلياً في IASJ" : "خارج سكوباس (تغطية متوقفة Discontinued)",
-        title: "تحذير: هذه المجلة متوقفة التغطية في مستوعب سكوباس (Discontinued)",
-        description: hasIasj
-          ? `توقفت تغطية المجلة في سكوباس (${sc.coverageYearsAr})، لكنها ما زالت مدرجة كمجلة عراقية محلية ضمن بوابة IASJ (#${res.iasjMatch.journal.id}). يُرجى مراعاة ضوابط النشر المطلوبة لدراستك.`
-          : `كانت المجلة مفهرسة سابقاً ثم توقفت تغطيتها في سكوباس (${sc.coverageYearsAr}) ولا تمتلك CiteScore Tracker نشطاً. لا تُحتسب حالياً ضمن مستوعب سكوباس.`,
+        badge: hasIasj ? "مجلة محلية — متوقفة في Scopus" : "متوقفة في Scopus",
+        title: "",
+        description: "",
         icon: "fa-circle-exclamation"
       };
     }
@@ -874,10 +862,11 @@
     // Priority 7: Not found in Scopus and not in IASJ
     return {
       level: "neutral",
-      badge: "خارج تصنيف سكوباس وغير مدرجة في IASJ",
-      title: "المجلة غير مفهرسة في مستوعب سكوباس وغير مسجلة ضمن المجلات العراقية",
-      description: "لم تظهر المجلة في القوائم المفترسة، لكنها غير مفهرسة في Scopus ولا في IASJ. يُنصح بالتأكد من كتابة الاسم الإنجليزي الكامل أو البحث برقم ISSN، والتحقق من شمولها في Clarivate Web of Science إذا كانت عالمية.",
-      icon: "fa-circle-question"
+      badge: "خارج تصنيف Scopus",
+      title: "مجلة عالمية",
+      description: "",
+      hideDisplayTitle: true,
+      icon: "fa-globe"
     };
   }
 
