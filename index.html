@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: https:; connect-src 'self' https://uok-journal-checker-api.uok-physplan.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <title>بوابة فحص رصانة المجلات العلمية | جامعة الكوفة - كلية التخطيط العمراني</title>
+  <meta name="description" content="منصة إلكترونية رسمية موجهة للباحثين وطلبة الدراسات العليا لفحص رصانة المجلات العلمية ودور النشر عبر Scopus API وبوابة المجلات العراقية IASJ وقوائم المجلات المفترسة.">
+
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js" integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <link rel="stylesheet" href="styles.css?v=20261226a">
+  <script src="app-config.js?v=20261226a"></script>
+  <script src="iasj_data.js?v=20261226a"></script>
+  <script src="predatory_data.js?v=20261226a"></script>
+</head>
+<body class="text-slate-800 antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen">
+
+  <!-- ================= الشريط العلوي الرسمي (Header) ================= -->
+  <header class="no-print bg-primary-900 border-b border-primary-800 text-white shadow-xl sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4 py-2.5 sm:py-0 sm:min-h-[5rem]">
+
+        <!-- الشعار والعنوان -->
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-white p-1 border-2 border-white/85 shadow-md flex items-center justify-center overflow-hidden shrink-0">
+            <img src="logo.png" alt="شعار كلية التخطيط العمراني - جامعة الكوفة" class="w-full h-full object-contain">
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-sm sm:text-lg md:text-xl font-extrabold tracking-tight truncate">بوابة فحص رصانة المجلات العلمية</h1>
+              <span class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+                <i class="fa-solid fa-graduation-cap text-[9px]"></i>
+                للباحثين وطلبة الدراسات العليا
+              </span>
+            </div>
+            <p class="text-[11px] sm:text-xs md:text-sm text-sky-200/90 truncate">جامعة الكوفة — كلية التخطيط العمراني | تدقيق Scopus و IASJ والقوائم المفترسة</p>
+          </div>
+        </div>
+
+        <!-- أزرار الشريط العلوي -->
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+          <button type="button" data-action="reset-search" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition active:scale-95">
+            <i class="fa-solid fa-house text-sky-200 text-xs"></i>
+            <span>فحص جديد</span>
+          </button>
+
+          <button type="button" data-action="open-history" class="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition active:scale-95">
+            <i class="fa-solid fa-clock-rotate-left text-sky-200 text-xs"></i>
+            <span class="hidden sm:inline">سجل فحوصاتي</span>
+            <span id="history-count-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none">0</span>
+          </button>
+
+          <button type="button" data-action="sync-catalog" id="btn-sync-catalog" title="تحديث قوائم المجلات المفترسة من الخادم الآمن" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition active:scale-95">
+            <i id="sync-catalog-icon" class="fa-solid fa-arrows-rotate text-emerald-300 text-xs"></i>
+            <span class="hidden md:inline">تحديث القوائم</span>
+          </button>
+
+          <button type="button" data-action="open-about" title="حول البوابة" aria-label="حول البوابة" class="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-white transition active:scale-95">
+            <i class="fa-solid fa-circle-info text-sm"></i>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= المحتوى الرئيسي ================= -->
+  <main class="no-print flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- 1. لوحة البحث والفحص الرئيسية -->
+    <section class="glass-card rounded-3xl border border-slate-200/90 overflow-visible">
+
+      <!-- الشريط التعريفي العلوي للوحة الفحص -->
+      <div class="hero-gradient rounded-t-3xl p-5 sm:p-7 text-white relative overflow-hidden">
+        <div class="absolute -left-16 -top-16 w-48 h-48 rounded-full bg-sky-400/15 blur-2xl pointer-events-none"></div>
+        <div class="absolute -right-12 -bottom-16 w-44 h-44 rounded-full bg-emerald-400/10 blur-2xl pointer-events-none"></div>
+
+        <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-sky-100">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>فحص فوري ومؤمّن عبر Cloudflare Worker — بدون كشف أي مفاتيح API</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-black tracking-tight">لوحة فحص رصانة المجلات ودور النشر</h2>
+            <p class="text-xs sm:text-sm text-sky-100/90 max-w-2xl leading-relaxed">
+              ابحث باسم المجلة (العالمية أو العراقية) أو برقم <span class="font-mono font-bold text-amber-300">ISSN</span> أو باسم دار النشر للتحقق من اعتمادها في مستوعب <strong>Scopus</strong>، سنوات التغطية، <strong>الربع التصنيفي (Q1–Q4)</strong>، بوابة المجلات العراقية <strong>IASJ</strong>، و<strong>6 قوائم رسمية للمجلات المفترسة والمرفوضة</strong>.
+            </p>
+          </div>
+
+          <!-- إحصائيات المصادر النشطة -->
+          <div class="grid grid-cols-3 gap-2 sm:gap-2.5 shrink-0">
+            <div class="bg-white/10 border border-white/15 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
+              <div class="text-xs sm:text-sm font-black text-emerald-300 font-mono">Scopus</div>
+              <div class="text-[10px] text-sky-100 mt-0.5">Q1–Q4 &amp; التغطية</div>
+            </div>
+            <div class="bg-white/10 border border-white/15 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
+              <div id="stat-iasj-total" class="text-xs sm:text-sm font-black text-sky-200 font-mono">---</div>
+              <div class="text-[10px] text-sky-100 mt-0.5">مجلة عراقية IASJ</div>
+            </div>
+            <div class="bg-white/10 border border-white/15 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
+              <div id="stat-predatory-total" class="text-xs sm:text-sm font-black text-amber-300 font-mono">---</div>
+              <div class="text-[10px] text-sky-100 mt-0.5">سجل مفترس/مرفوض</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- محتوى نموذج البحث -->
+      <div class="p-5 sm:p-7 space-y-5">
+
+        <!-- أزرار اختيار طريقة البحث -->
+        <div role="tablist" aria-label="طرق البحث" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <button type="button" role="tab" id="tab-mode-auto" data-mode="auto" aria-selected="true" class="mode-tab flex items-center justify-center gap-2 px-3.5 py-3 rounded-2xl border text-xs sm:text-sm font-bold cursor-pointer">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <span>اسم المجلة / بحث ذكي</span>
+          </button>
+          <button type="button" role="tab" id="tab-mode-issn" data-mode="issn" aria-selected="false" class="mode-tab flex items-center justify-center gap-2 px-3.5 py-3 rounded-2xl border text-xs sm:text-sm font-bold cursor-pointer">
+            <i class="fa-solid fa-barcode"></i>
+            <span>البحث برقم ISSN</span>
+          </button>
+          <button type="button" role="tab" id="tab-mode-publisher" data-mode="publisher" aria-selected="false" class="mode-tab flex items-center justify-center gap-2 px-3.5 py-3 rounded-2xl border text-xs sm:text-sm font-bold cursor-pointer">
+            <i class="fa-solid fa-building-columns"></i>
+            <span>فحص دار النشر</span>
+          </button>
+          <button type="button" role="tab" id="tab-mode-iasj" data-mode="iasj" aria-selected="false" class="mode-tab flex items-center justify-center gap-2 px-3.5 py-3 rounded-2xl border text-xs sm:text-sm font-bold cursor-pointer">
+            <i class="fa-solid fa-landmark"></i>
+            <span>المجلات العراقية (IASJ)</span>
+          </button>
+        </div>
+
+        <!-- نموذج البحث الرئيسي (للأوضاع auto / issn / publisher) -->
+        <form id="journal-search-form" novalidate class="space-y-3">
+          <div class="flex flex-col sm:flex-row items-stretch gap-3">
+            <div class="relative flex-1" id="search-input-wrapper">
+              <i id="search-input-icon" class="fa-solid fa-book-open absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none"></i>
+              <input type="text"
+                     id="journal-query-input"
+                     autocomplete="off"
+                     maxlength="200"
+                     placeholder="أدخل اسم المجلة (إنجليزي أو عربي) أو رقم ISSN مثل: Sustainable Cities and Society أو 2210-6707..."
+                     class="w-full h-[52px] bg-slate-50 hover:bg-white focus:bg-white border-2 border-slate-300 focus:border-primary-600 focus:ring-4 focus:ring-primary-500/15 rounded-2xl pr-11 pl-11 text-sm sm:text-base font-semibold text-slate-800 placeholder-slate-400 outline-none transition">
+              <button type="button" id="btn-clear-input" data-action="clear-input" title="مسح" aria-label="مسح النص" class="hidden absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+
+              <!-- قائمة الإكمال التلقائي للمجلات العراقية (IASJ Autocomplete) -->
+              <div id="iasj-autocomplete-dropdown" class="hidden absolute right-0 left-0 top-[56px] z-50 bg-white border-2 border-emerald-400 rounded-2xl shadow-2xl overflow-hidden">
+                <div class="px-4 py-2 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between text-[11px] font-bold text-emerald-900">
+                  <span class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-landmark text-emerald-600"></i>
+                    اقتراحات فورية من بوابة المجلات العراقية (IASJ) — اختر للإكمال التلقائي والفحص
+                  </span>
+                  <span id="iasj-auto-count" class="font-mono text-emerald-700"></span>
+                </div>
+                <div id="iasj-autocomplete-list" class="max-h-64 overflow-y-auto divide-y divide-slate-100 custom-scroll"></div>
+              </div>
+            </div>
+
+            <button type="submit" id="btn-run-check" class="h-[52px] px-7 sm:px-9 rounded-2xl bg-primary-800 hover:bg-primary-900 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-primary-900/25 transition active:scale-95 flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+              <i class="fa-solid fa-shield-halved text-sky-300"></i>
+              <span>فحص الرصانة الآن</span>
+            </button>
+          </div>
+
+          <!-- شارة المجلة العراقية المختارة تلقائياً -->
+          <div id="selected-iasj-pill" class="hidden p-3 rounded-2xl bg-emerald-50 border border-emerald-300 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-check text-xs"></i>
+              </span>
+              <div class="min-w-0">
+                <span class="font-bold text-emerald-900 block truncate" id="selected-iasj-title"></span>
+                <span class="text-[11px] text-emerald-700 font-mono" id="selected-iasj-meta"></span>
+              </div>
+            </div>
+            <button type="button" data-action="clear-iasj-selection" class="text-xs font-bold text-emerald-800 hover:text-rose-700 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 transition">
+              إلغاء التحديد
+            </button>
+          </div>
+
+          <!-- تنبيه فوري أثناء الكتابة إذا تطابق النص مع القوائم المفترسة -->
+          <div id="live-predatory-alert" class="hidden p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-900 flex items-start gap-3 shadow-sm">
+            <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="font-extrabold text-xs sm:text-sm text-rose-900">تنبيه فوري: تم رصد تطابق في قوائم المجلات / دور النشر المفترسة أو المرفوضة!</div>
+              <p id="live-predatory-alert-text" class="text-xs text-rose-800 mt-0.5 leading-relaxed"></p>
+            </div>
+          </div>
+
+          <!-- أمثلة سريعة لتسهيل الاستخدام -->
+          <div class="flex flex-wrap items-center gap-2 pt-1 text-xs text-slate-500">
+            <span class="font-bold text-slate-600 flex items-center gap-1">
+              <i class="fa-solid fa-bolt text-amber-500"></i> أمثلة سريعة:
+            </span>
+            <button type="button" data-example="Sustainable Cities and Society" data-example-mode="auto" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-primary-50 hover:text-primary-800 border border-slate-200 font-semibold transition">Sustainable Cities and Society</button>
+            <button type="button" data-example="2078-8665" data-example-mode="issn" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-primary-50 hover:text-primary-800 border border-slate-200 font-mono font-semibold transition">ISSN: 2078-8665</button>
+            <button type="button" data-example="مجلة بغداد للعلوم" data-example-mode="auto" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 border border-slate-200 font-semibold transition">مجلة بغداد للعلوم</button>
+            <button type="button" data-example="Acta Innovations" data-example-mode="auto" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 hover:text-amber-800 border border-slate-200 font-semibold transition">Acta Innovations (متوقفة)</button>
+            <button type="button" data-example="Elsevier" data-example-mode="publisher" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-primary-50 hover:text-primary-800 border border-slate-200 font-semibold transition">دار نشر: Elsevier</button>
+          </div>
+        </form>
+
+        <!-- دليل المجلات العراقية التفاعلي (يظهر عند اختيار تبويب المجلات العراقية IASJ) -->
+        <div id="iasj-browser-panel" class="hidden space-y-3 pt-1">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div class="relative flex-1">
+              <i class="fa-solid fa-magnifying-glass absolute right-4 top-1/2 -translate-y-1/2 text-emerald-600 text-sm pointer-events-none"></i>
+              <input type="text"
+                     id="iasj-browser-search"
+                     autocomplete="off"
+                     placeholder="ابحث داخل جميع المجلات العراقية بالاسم العربي أو الإنجليزي أو اسم الجامعة (مثل: الكوفة، بغداد، الهندسة)..."
+                     class="w-full h-[48px] bg-emerald-50/40 hover:bg-white focus:bg-white border-2 border-emerald-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-500/15 rounded-2xl pr-11 pl-24 text-sm font-semibold text-slate-800 outline-none transition">
+              <span id="iasj-browser-count" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-700 font-mono bg-emerald-100 px-2.5 py-1 rounded-lg">0</span>
+            </div>
+          </div>
+          <p class="text-xs text-slate-500 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-info text-emerald-600"></i>
+            اختر أي مجلة عراقية من القائمة ليتم جلب تفاصيلها الرسمية من موقع <strong>iasj.mohesr.gov.iq</strong> وفحص شمولها في مستوعب <strong>Scopus</strong> وتحديد ربعها التصنيفي تلقائياً.
+          </p>
+          <div id="iasj-browser-list" class="max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 custom-scroll"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 2. شاشة التحميل أثناء الفحص -->
+    <section id="checking-loader-section" class="hidden glass-card rounded-3xl border border-slate-200 p-10 text-center space-y-4">
+      <div class="w-16 h-16 rounded-2xl bg-primary-50 border border-primary-200 text-primary-700 flex items-center justify-center mx-auto text-3xl shadow-inner">
+        <i class="fa-solid fa-circle-notch fa-spin"></i>
+      </div>
+      <div>
+        <h3 class="text-base sm:text-lg font-extrabold text-slate-900">جاري فحص رصانة المجلة وتدقيق المصادر الرسمية...</h3>
+        <p id="checking-loader-detail" class="text-xs sm:text-sm text-slate-500 mt-1">التحقق من مستوعب Scopus (التغطية والأرباع Q1–Q4) + بوابة المجلات العراقية IASJ + 6 قوائم مفترسة</p>
+      </div>
+    </section>
+
+    <!-- 3. الحالة الافتراضية قبل أول فحص (بطاقات إرشادية للباحثين) -->
+    <section id="empty-welcome-section" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-white/95 border border-slate-200/90 rounded-2xl p-5 shadow-sm space-y-2">
+        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-chart-line"></i>
+        </div>
+        <h3 class="font-extrabold text-slate-900 text-sm sm:text-base">فحص سكوباس والأرباع (Q1–Q4)</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          جلب مباشر لحالة الفهرسة والتغطية المستمرة أو المتوقفة (Discontinued)، وحساب الربع التصنيفي الدقيق لكل تخصص في Scopus مع مؤشرات CiteScore و SJR و SNIP.
+        </p>
+      </div>
+      <div class="bg-white/95 border border-slate-200/90 rounded-2xl p-5 shadow-sm space-y-2">
+        <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-landmark"></i>
+        </div>
+        <h3 class="font-extrabold text-slate-900 text-sm sm:text-base">المجلات العلمية العراقية (IASJ)</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          إكمال تلقائي ذكي لأسماء المجلات العراقية المعتمدة في بوابة وزارة التعليم العالي، وجلب رقم المعيار الدولي ISSN والموقع الرسمي والجهة المصدرة وفحص شمولها في سكوباس.
+        </p>
+      </div>
+      <div class="bg-white/95 border border-slate-200/90 rounded-2xl p-5 shadow-sm space-y-2">
+        <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-shield-virus"></i>
+        </div>
+        <h3 class="font-extrabold text-slate-900 text-sm sm:text-base">كشف المجلات ودور النشر المفترسة</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          تدقيق فوري لكل من اسم المجلة ودار النشر مقابل 6 قوائم معتمدة تشمل قوائم وزارة التعليم العالي العراقية (المزيفة والمختطفة والتجارية) وقائمة بيل و PredatoryJournals.
+        </p>
+      </div>
+    </section>
+
+    <!-- 4. لوحة عرض نتائج الفحص الشاملة -->
+    <section id="results-dashboard" class="hidden space-y-5 animate-result">
+
+      <!-- بطاقة الحكم النهائي للرصانة -->
+      <div id="verdict-banner-card" class="rounded-3xl border-2 p-5 sm:p-7 shadow-lg"></div>
+
+      <!-- شبكة المؤشرات الرئيسية (Scopus Metrics & Quartile) -->
+      <div id="scopus-metrics-section" class="hidden space-y-5">
+        <div id="scopus-metrics-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+
+        <!-- جدول الأرباع التصنيفية حسب التخصصات الدقيقة في سكوباس -->
+        <div id="subject-quartiles-card" class="hidden bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-700 border border-primary-200 flex items-center justify-center">
+                <i class="fa-solid fa-layer-group"></i>
+              </div>
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">التصنيف والربع (Quartile) حسب التخصصات في Scopus</h3>
+                <p id="subject-quartiles-subtitle" class="text-[11px] text-slate-500"></p>
+              </div>
+            </div>
+            <span class="text-[11px] font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
+              Q1: 75–99% | Q2: 50–74% | Q3: 25–49% | Q4: &lt;25%
+            </span>
+          </div>
+          <div class="overflow-x-auto custom-scroll rounded-2xl border border-slate-200">
+            <table class="w-full text-right text-xs border-collapse">
+              <thead class="bg-slate-900 text-white font-bold">
+                <tr>
+                  <th class="py-3 px-3.5">التخصص العلمي في سكوباس (Subject Area)</th>
+                  <th class="py-3 px-3 text-center w-24">الترتيب</th>
+                  <th class="py-3 px-3.5 min-w-[160px]">النسبة المئوية (Percentile)</th>
+                  <th class="py-3 px-3 text-center w-24">الربع</th>
+                </tr>
+              </thead>
+              <tbody id="subject-quartiles-tbody" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- شبكة التفاصيل الببليوغرافية + فحص IASJ + فحص القوائم المفترسة -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- البيانات التعريفية للمجلة والروابط الرسمية -->
+        <div id="biblio-details-card" class="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"></div>
+
+        <!-- نتائج تدقيق القوائم السوداء والمفترسة (6 مصادر) -->
+        <div id="predatory-audit-card" class="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"></div>
+
+      </div>
+
+      <!-- بطاقة المجلة العراقية المعتمدة (IASJ) إن وُجدت -->
+      <div id="iasj-result-card" class="hidden bg-white border-2 border-emerald-200 rounded-3xl p-5 sm:p-6 shadow-sm"></div>
+
+      <!-- قائمة النتائج المطابقة الإضافية / مجلات دار النشر في سكوباس -->
+      <div id="other-matches-card" class="hidden bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"></div>
+
+    </section>
+
+  </main>
+
+  <!-- ================= التذييل الرسمي ================= -->
+  <footer class="no-print mt-10 bg-slate-900 text-slate-300 border-t border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2.5">
+        <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+        <span>بوابة فحص رصانة المجلات العلمية — <strong>جامعة الكوفة / كلية التخطيط العمراني</strong></span>
+      </div>
+      <div class="flex items-center gap-3 text-slate-400">
+        <span class="font-mono text-[11px]">jor.physplan.com</span>
+        <span>•</span>
+        <span>بيانات سكوباس و IASJ محمية عبر Cloudflare Worker</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= قالب طباعة بطاقة الفحص الرسمية (PDF / A4) ================= -->
+  <div id="print-verification-card" class="print-only bg-white text-black p-6 text-right" dir="rtl"></div>
+
+  <!-- ================= نافذة سجل الفحوصات السابقة (Modal) ================= -->
+  <div id="modal-history" data-backdrop-close="close-history" class="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3.5 mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-primary-50 text-primary-700 flex items-center justify-center">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+          </div>
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">سجل فحوصاتي الأخيرة</h3>
+            <p class="text-[11px] text-slate-500">محفوظ محلياً على جهازك فقط للرجوع السريع</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" data-action="clear-history" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
+            مسح السجل
+          </button>
+          <button type="button" data-action="close-history" aria-label="إغلاق" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+      <div id="history-modal-list" class="overflow-y-auto custom-scroll space-y-2.5 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- ================= نافذة حول البوابة (About Modal) ================= -->
+  <div id="modal-about" data-backdrop-close="close-about" class="no-print fixed inset-0 z-50 flex items-center justify-center p-4 ssc-modal-backdrop hidden">
+    <div class="w-full max-w-md ssc-card relative">
+      <button type="button" data-action="close-about" aria-label="إغلاق" class="absolute top-4 left-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center text-xs transition">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="flex items-center gap-3.5 mb-4">
+        <div class="w-16 h-16 rounded-full bg-white p-1.5 border-2 border-sky-500 shadow-lg shrink-0 flex items-center justify-center">
+          <img src="logo.png" alt="الشعار" class="w-full h-full object-contain">
+        </div>
+        <div>
+          <h3 class="text-base font-extrabold text-white">بوابة فحص رصانة المجلات العلمية</h3>
+          <p class="text-xs text-sky-300 font-semibold mt-0.5">كلية التخطيط العمراني — جامعة الكوفة</p>
+          <span class="inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">الإصدار 2.0 • للباحثين وطلبة الدراسات العليا</span>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-xs text-slate-200 leading-7 mb-4">
+        خدمة أكاديمية مجانية مقدّمة من كلية التخطيط العمراني — جامعة الكوفة، تتيح للباحثين وطلبة الدراسات العليا التحقق الفوري من رصانة المجلات العلمية ودور النشر قبل النشر، بالاعتماد على واجهة <strong>Elsevier Scopus API</strong> (التغطية والأرباع التصنيفية Q1–Q4)، وبوابة المجلات العلمية الأكاديمية العراقية <strong>IASJ</strong>، وقوائم وزارة التعليم العالي العراقية والمصادر الدولية للمجلات المفترسة.
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 text-center mb-4">
+        <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+          <div class="text-[10px] font-bold text-sky-300 mb-1">التطوير</div>
+          <div class="text-xs font-extrabold text-white">م. علي رزاق حسين الوائلي</div>
+          <div class="text-[10px] text-slate-400 font-mono mt-1">alir.allaithawi@uokufa.edu.iq</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+          <div class="text-[10px] font-bold text-sky-300 mb-1">الإشراف</div>
+          <div class="text-xs font-extrabold text-white">أ.م.د. ياسر صاحب نصار</div>
+          <div class="text-[10px] text-slate-400 mt-1">معاون العميد للشؤون العلمية</div>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/20 text-[11px] text-emerald-200 flex items-center gap-2">
+        <i class="fa-solid fa-lock text-emerald-400"></i>
+        <span>محمية بسياسة CSP صارمة و SRI وعزل كامل لمفاتيح API عبر Cloudflare Worker.</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261226a" defer></script>
+</body>
+</html>
