@@ -751,7 +751,6 @@
     if (!rawQuery && !state.selectedIasj && !preferredIssn) {
       Swal.fire({
         icon: "info",
-        title: "يرجى إدخال بيانات الفحص",
         text: "أدخل اسم المجلة، رقم ISSN، أو اسم دار النشر للبدء بالفحص.",
         confirmButtonText: "حسناً",
         confirmButtonColor: "#082f49"
