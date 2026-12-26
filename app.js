@@ -1403,10 +1403,18 @@
   function renderOtherMatchesCard(res) {
     const card = document.getElementById("other-matches-card");
     const list = Array.isArray(res.matches) ? res.matches : [];
-    const showList = res.mode === "publisher" ? list : list.filter(m => !res.primary || m.sourceId !== res.primary.sourceId);
 
+    // Hide similar-name table when a specific primary journal match is already identified
+    if (res.mode !== "publisher" && res.primary) {
+      card.classList.add("hidden");
+      card.innerHTML = "";
+      return;
+    }
+
+    const showList = list;
     if (showList.length === 0) {
       card.classList.add("hidden");
+      card.innerHTML = "";
       return;
     }
 
