@@ -774,18 +774,13 @@
     const sc = res.primary;
     const hasIasj = Boolean(res.iasjMatch);
 
-    // Priority 1: Predatory / Rejected list match ALWAYS triggers warning!
+    // Priority 1: Predatory / Rejected list match — simple, clean alert without cluttered text
     if (isPredJ || isPredP) {
-      const reasonParts = [];
-      if (isPredJ) reasonParts.push(`اسم المجلة مطابق لسجل "${res.predatoryJournal.name}" (${res.predatoryJournal.sourceName})`);
-      if (isPredP) reasonParts.push(`دار النشر مطابقة لسجل "${res.predatoryPublisher.name}" (${res.predatoryPublisher.sourceName})`);
       return {
         level: "danger",
-        badge: "غير رصينة / مفترسة أو مرفوضة",
-        title: res.mode === "publisher"
-          ? "تحذير: دار نشر غير معتمدة (مدرجة في قوائم دور النشر المفترسة أو التجارية)"
-          : "تحذير شديد: المجلة أو دار النشر غير رصينة (مدرجة في القوائم المفترسة / المرفوضة)",
-        description: reasonParts.join(" — ") + ". لا يُنصح بالنشر فيها لأغراض الدراسات العليا أو الترقية العلمية.",
+        badge: "غير معتمدة",
+        title: res.mode === "publisher" ? "تنبيه: دار نشر غير معتمدة" : "تنبيه: مجلة غير معتمدة",
+        description: "",
         icon: "fa-triangle-exclamation"
       };
     }
@@ -940,42 +935,34 @@
     const qInfo = sc?.bestQuartile ? getQuartileStyle(sc.bestQuartile) : null;
 
     card.innerHTML = `
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div class="flex items-start gap-4 min-w-0">
-          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl ${iconBgs[verdict.level] || iconBgs.neutral} shadow-lg flex items-center justify-center text-2xl sm:text-3xl shrink-0">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-center gap-4 min-w-0">
+          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl ${iconBgs[verdict.level] || iconBgs.neutral} shadow-lg flex items-center justify-center text-xl sm:text-2xl shrink-0">
             <i class="fa-solid ${verdict.icon}"></i>
           </div>
-          <div class="min-w-0 space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${badgeBgs[verdict.level] || badgeBgs.neutral}">
-                ${escapeHtml(verdict.badge)}
-              </span>
-              ${sc?.bestQuartile ? `
-                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black font-mono ${qInfo.cls}">
-                  Scopus ${escapeHtml(sc.bestQuartile)} ${sc.bestPercentile !== null ? `(${escapeHtml(sc.bestPercentile)}%)` : ""}
+          <div class="min-w-0 space-y-1">
+            ${verdict.level !== "danger" ? `
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${badgeBgs[verdict.level] || badgeBgs.neutral}">
+                  ${escapeHtml(verdict.badge)}
                 </span>
-              ` : ""}
-              <span class="text-[11px] font-mono text-slate-500 bg-white/80 px-2.5 py-0.5 rounded-lg border border-slate-200">
-                ${escapeHtml(res.id)}
-              </span>
-            </div>
-            <h2 class="text-base sm:text-xl font-black leading-snug break-words">${escapeHtml(verdict.title)}</h2>
-            <p class="text-xs sm:text-sm opacity-90 leading-relaxed">${escapeHtml(verdict.description)}</p>
-            <div class="text-xs font-bold text-slate-700 pt-1">
-              <span class="text-slate-500 font-semibold">الهدف المفحوص:</span>
-              <span class="mr-1">${escapeHtml(displayTitle)}</span>
-            </div>
+                ${sc?.bestQuartile ? `
+                  <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black font-mono ${qInfo.cls}">
+                    Scopus ${escapeHtml(sc.bestQuartile)} ${sc.bestPercentile !== null ? `(${escapeHtml(sc.bestPercentile)}%)` : ""}
+                  </span>
+                ` : ""}
+              </div>
+            ` : ""}
+            <h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(verdict.title)}</h2>
+            ${verdict.description ? `<p class="text-xs sm:text-sm opacity-90 leading-relaxed">${escapeHtml(verdict.description)}</p>` : ""}
+            <div class="text-xs font-semibold text-slate-600 break-words">${escapeHtml(displayTitle)}</div>
           </div>
         </div>
 
-        <div class="flex flex-wrap sm:flex-nowrap lg:flex-col gap-2 shrink-0">
-          <button type="button" data-action="print-card" class="flex-1 lg:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary-900 hover:bg-primary-800 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95 cursor-pointer">
-            <i class="fa-solid fa-file-pdf text-amber-300"></i>
-            <span>طباعة بطاقة الفحص (PDF)</span>
-          </button>
-          <button type="button" data-action="copy-summary" class="flex-1 lg:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs sm:text-sm font-bold shadow-sm transition active:scale-95 cursor-pointer">
-            <i class="fa-regular fa-copy text-primary-700"></i>
-            <span>نسخ خلاصة الفحص</span>
+        <div class="flex shrink-0">
+          <button type="button" data-action="print-card" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary-900 hover:bg-primary-800 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-print text-sky-300"></i>
+            <span>طباعة</span>
           </button>
         </div>
       </div>
