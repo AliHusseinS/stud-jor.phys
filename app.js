@@ -29,6 +29,10 @@
     lastResult: null,
     isLoading: false,
     autocompleteTimer: null,
+    remoteSuggestTimer: null,
+    remoteSuggestController: null,
+    remoteSuggestSeq: 0,
+    suggestCache: new Map(),
     activeRequestSeq: 0
   };
 
@@ -126,6 +130,14 @@
         return;
       }
 
+      const suggestedPick = e.target.closest("[data-pick-suggested-title]");
+      if (suggestedPick) {
+        const title = suggestedPick.getAttribute("data-pick-suggested-title") || "";
+        const issn = suggestedPick.getAttribute("data-pick-suggested-issn") || "";
+        pickSuggestedJournal(title, issn);
+        return;
+      }
+
       const matchPick = e.target.closest("[data-inspect-issn], [data-inspect-title]");
       if (matchPick) {
         const issn = matchPick.getAttribute("data-inspect-issn");
@@ -195,19 +207,22 @@
         state.autocompleteTimer = setTimeout(() => {
           renderIasjAutocomplete(trimmed);
         }, 120);
+
+        scheduleRemoteSuggestions(trimmed);
       });
 
       queryInput.addEventListener("focus", () => {
         const trimmed = queryInput.value.trim();
         if (trimmed.length >= 2 && !state.selectedIasj) {
           renderIasjAutocomplete(trimmed);
+          scheduleRemoteSuggestions(trimmed);
         }
       });
 
       queryInput.addEventListener("keydown", (e) => {
         const dropdown = document.getElementById("iasj-autocomplete-dropdown");
         if (!dropdown || dropdown.classList.contains("hidden")) return;
-        const items = Array.from(dropdown.querySelectorAll("[data-pick-iasj-id]"));
+        const items = Array.from(dropdown.querySelectorAll("[data-pick-iasj-id], [data-pick-suggested-title]"));
         if (items.length === 0) return;
 
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -222,7 +237,14 @@
           const active = items.find(el => el.classList.contains("bg-primary-100"));
           if (active) {
             e.preventDefault();
-            selectIasjJournalById(active.getAttribute("data-pick-iasj-id"), true);
+            if (active.hasAttribute("data-pick-iasj-id")) {
+              selectIasjJournalById(active.getAttribute("data-pick-iasj-id"), true);
+            } else {
+              pickSuggestedJournal(
+                active.getAttribute("data-pick-suggested-title") || "",
+                active.getAttribute("data-pick-suggested-issn") || ""
+              );
+            }
           }
         }
       });
@@ -235,6 +257,7 @@
         resetToHome();
         break;
       case "clear-input":
+        cancelPendingRemoteSuggestions();
         setQueryInput("");
         clearIasjSelection();
         updateSmartDetectHint("");
@@ -481,10 +504,80 @@
     return scored.slice(0, limit || 8).map(x => x.journal);
   }
 
-  function renderIasjAutocomplete(query) {
+  function cancelPendingRemoteSuggestions() {
+    if (state.remoteSuggestTimer) {
+      clearTimeout(state.remoteSuggestTimer);
+      state.remoteSuggestTimer = null;
+    }
+    if (state.remoteSuggestController) {
+      try { state.remoteSuggestController.abort(); } catch {}
+      state.remoteSuggestController = null;
+    }
+    state.remoteSuggestSeq++;
+    const spin = document.getElementById("autocomplete-loading");
+    if (spin) spin.classList.add("hidden");
+  }
+
+  function scheduleRemoteSuggestions(query) {
+    cancelPendingRemoteSuggestions();
+    if (!query || query.length < 4 || normalizeIssnInput(query) || state.selectedIasj) {
+      return;
+    }
+
+    const cacheKey = query.toLowerCase();
+    if (state.suggestCache.has(cacheKey)) {
+      renderIasjAutocomplete(query, state.suggestCache.get(cacheKey), false);
+      return;
+    }
+
+    const seq = ++state.remoteSuggestSeq;
+    state.remoteSuggestTimer = setTimeout(async () => {
+      const input = document.getElementById("journal-query-input");
+      const current = (input ? input.value : "").trim();
+      if (current !== query || state.isLoading || state.selectedIasj) return;
+
+      const spin = document.getElementById("autocomplete-loading");
+      if (spin) spin.classList.remove("hidden");
+
+      const controller = new AbortController();
+      state.remoteSuggestController = controller;
+      try {
+        const res = await callWorkerApi({ action: "suggest_journals", query }, controller.signal);
+        if (seq !== state.remoteSuggestSeq || state.isLoading) return;
+        const list = Array.isArray(res?.suggestions) ? res.suggestions : [];
+        if (state.suggestCache.size > 40) state.suggestCache.clear();
+        state.suggestCache.set(cacheKey, list);
+        const stillSame = ((document.getElementById("journal-query-input")?.value) || "").trim() === query;
+        if (stillSame && !state.selectedIasj) {
+          renderIasjAutocomplete(query, list, false);
+        }
+      } catch {
+        // Ignore aborted or transient suggestion fetch errors
+      } finally {
+        if (seq === state.remoteSuggestSeq) {
+          const sp = document.getElementById("autocomplete-loading");
+          if (sp) sp.classList.add("hidden");
+          if (state.remoteSuggestController === controller) {
+            state.remoteSuggestController = null;
+          }
+        }
+      }
+    }, 420);
+  }
+
+  function pickSuggestedJournal(title, issn) {
+    clearIasjSelection();
+    cancelPendingRemoteSuggestions();
+    hideIasjAutocomplete();
+    setQueryInput(title || issn || "");
+    executeVerification({ preferredIssn: issn || "" });
+  }
+
+  function renderIasjAutocomplete(query, remoteSuggestionsOverride = null, showLoading = false) {
     const dropdown = document.getElementById("iasj-autocomplete-dropdown");
     const list = document.getElementById("iasj-autocomplete-list");
     const countEl = document.getElementById("iasj-auto-count");
+    const spin = document.getElementById("autocomplete-loading");
     if (!dropdown || !list) return;
 
     if (!query || query.length < 2 || normalizeIssnInput(query)) {
@@ -492,14 +585,61 @@
       return;
     }
 
-    const matches = searchIasjLocal(query, 8);
-    if (matches.length === 0) {
+    const iasjMatches = searchIasjLocal(query, 6);
+    const cachedRemote = remoteSuggestionsOverride !== null
+      ? remoteSuggestionsOverride
+      : (state.suggestCache.get(query.toLowerCase()) || []);
+
+    // Deduplicate remote suggestions against already-shown IASJ titles
+    const norm = typeof normalizeArabicText === "function" ? normalizeArabicText : (s => String(s || "").trim().toLowerCase());
+    const iasjNormSet = new Set();
+    for (const j of iasjMatches) {
+      iasjNormSet.add(norm(j.ar));
+      iasjNormSet.add(norm(String(j.ar || "").split("-")[0]));
+      iasjNormSet.add(norm(j.en));
+      iasjNormSet.add(norm(String(j.en || "").split("-")[0]));
+    }
+    const remoteMatches = (Array.isArray(cachedRemote) ? cachedRemote : [])
+      .filter(r => r && r.title && !iasjNormSet.has(norm(r.title)))
+      .slice(0, 5);
+
+    const totalCount = iasjMatches.length + remoteMatches.length;
+    if (totalCount === 0) {
       hideIasjAutocomplete();
       return;
     }
 
-    if (countEl) countEl.textContent = `${matches.length} اقتراح`;
-    list.innerHTML = matches.map(j => `
+    if (spin) spin.classList.toggle("hidden", !showLoading);
+    if (countEl) countEl.textContent = `${totalCount} اقتراح`;
+
+    // Show high-similarity global suggestions first (e.g., close title matches), then local IASJ journals
+    const topRemote = remoteMatches.filter(r => (Number(r.score) || 0) >= 70);
+    const restRemote = remoteMatches.filter(r => (Number(r.score) || 0) < 70);
+
+    const renderRemoteRow = (r) => {
+      const bestIssn = Array.isArray(r.issns) && r.issns[0] ? r.issns[0] : "";
+      const isArabicTitle = /[\u0600-\u06FF]/.test(r.title);
+      return `
+        <button type="button"
+                data-pick-suggested-title="${escapeHtml(r.title)}"
+                data-pick-suggested-issn="${escapeHtml(bestIssn)}"
+                class="w-full text-right px-4 py-2.5 hover:bg-primary-50/80 transition flex items-start justify-between gap-3 cursor-pointer">
+          <div class="min-w-0 flex-1">
+            <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words" dir="${isArabicTitle ? "rtl" : "ltr"}">${escapeHtml(r.title)}</div>
+            <div class="text-[11px] text-slate-500 leading-snug break-words mt-0.5 flex flex-wrap items-center gap-1.5">
+              ${r.publisher ? `<span>${escapeHtml(r.publisher)}</span>` : ""}
+              ${r.publisher && bestIssn ? `<span>•</span>` : ""}
+              ${bestIssn ? `<span class="font-mono text-primary-700" dir="ltr">ISSN: ${escapeHtml(bestIssn)}</span>` : ""}
+            </div>
+          </div>
+          <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-bold mt-0.5">
+            عالمية
+          </span>
+        </button>
+      `;
+    };
+
+    const renderIasjRow = (j) => `
       <button type="button" data-pick-iasj-id="${escapeHtml(j.id)}"
               class="w-full text-right px-4 py-2.5 hover:bg-primary-50/80 transition flex items-start justify-between gap-3 cursor-pointer">
         <div class="min-w-0 flex-1">
@@ -507,10 +647,16 @@
           <div class="text-[11px] text-slate-500 leading-snug break-words mt-0.5" dir="ltr">${escapeHtml(j.en)}</div>
         </div>
         <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 text-[10px] font-bold font-mono mt-0.5">
-          #${escapeHtml(j.id)}
+          محلية #${escapeHtml(j.id)}
         </span>
       </button>
-    `).join("");
+    `;
+
+    list.innerHTML = [
+      ...topRemote.map(renderRemoteRow),
+      ...iasjMatches.map(renderIasjRow),
+      ...restRemote.map(renderRemoteRow)
+    ].join("");
 
     dropdown.classList.remove("hidden");
   }
@@ -518,6 +664,8 @@
   function hideIasjAutocomplete() {
     const dropdown = document.getElementById("iasj-autocomplete-dropdown");
     if (dropdown) dropdown.classList.add("hidden");
+    const spin = document.getElementById("autocomplete-loading");
+    if (spin) spin.classList.add("hidden");
   }
 
   function selectIasjJournalById(id, runImmediately) {
@@ -564,6 +712,7 @@
   }
 
   function resetToHome() {
+    cancelPendingRemoteSuggestions();
     clearIasjSelection();
     setQueryInput("");
     updateSmartDetectHint("");
@@ -578,11 +727,12 @@
    * 4. Core Verification Flow (Cloudflare Worker + IASJ + 6 Predatory Sources)
    * ========================================================================== */
 
-  async function executeVerification() {
+  async function executeVerification(opts = {}) {
     const input = document.getElementById("journal-query-input");
     const rawQuery = (input ? input.value : "").trim();
+    const preferredIssn = normalizeIssnInput(opts?.preferredIssn || "");
 
-    if (!rawQuery && !state.selectedIasj) {
+    if (!rawQuery && !state.selectedIasj && !preferredIssn) {
       Swal.fire({
         icon: "info",
         title: "يرجى إدخال بيانات الفحص",
@@ -593,6 +743,7 @@
       return;
     }
 
+    cancelPendingRemoteSuggestions();
     hideIasjAutocomplete();
 
     // Check if query strictly matches an Iraqi IASJ journal locally
@@ -603,7 +754,7 @@
         matchType: "selected",
         directUrl: `https://iasj.mohesr.gov.iq/journals/journal/view/${encodeURIComponent(state.selectedIasj.id)}`
       };
-    } else if (!normalizeIssnInput(rawQuery)) {
+    } else if (!normalizeIssnInput(rawQuery) && !preferredIssn) {
       localIasjMatch = findStrictIasjMatch(rawQuery);
     }
 
@@ -616,7 +767,8 @@
         mode: "auto",
         query: rawQuery,
         iasjId: localIasjMatch?.journal?.id || "",
-        iasjTitleEn: localIasjMatch?.journal?.en || ""
+        iasjTitleEn: localIasjMatch?.journal?.en || "",
+        preferredIssn
       };
 
       const apiData = await callWorkerApi(workerPayload);
@@ -689,17 +841,26 @@
             resolvedPublisher
           ]);
 
+      const rawMatches = Array.isArray(apiData?.matches) ? apiData.matches : [];
+      const rawSuggestions = Array.isArray(apiData?.suggestions) ? apiData.suggestions : [];
+      const finalMode = (isRawPublisherHit && !scopusPrimary) ? "publisher" : resolvedMode;
+      const didYouMean = (!scopusPrimary && !localIasjMatch && !extMeta && finalMode !== "publisher")
+        ? buildDidYouMeanSuggestions(apiData?.query || rawQuery, rawMatches, rawSuggestions)
+        : [];
+
       const verificationResult = {
         id: `CHK-${Date.now().toString(36).toUpperCase()}`,
         checkedAt: apiData?.checkedAt || new Date().toISOString(),
-        mode: (isRawPublisherHit && !scopusPrimary) ? "publisher" : resolvedMode,
+        mode: finalMode,
         query: apiData?.query || rawQuery,
         foundInScopus: Boolean(apiData?.foundInScopus),
         upstreamUnavailable: Boolean(apiData?.upstreamUnavailable),
         scopusAuthBlocked: Boolean(apiData?.scopusAuthBlocked),
         cached: Boolean(apiData?.cached),
         primary: scopusPrimary,
-        matches: Array.isArray(apiData?.matches) ? apiData.matches : [],
+        matches: rawMatches,
+        suggestions: rawSuggestions,
+        didYouMean,
         externalMeta: extMeta,
         publisherSummary: apiData?.publisherSummary || null,
         iasjMatch: localIasjMatch,
@@ -745,15 +906,75 @@
     return null;
   }
 
-  async function callWorkerApi(bodyObj) {
-    const res = await fetch(CFG.apiBaseUrl, {
+  function buildDidYouMeanSuggestions(query, scopusMatches, externalSuggestions) {
+    const items = [];
+    const seen = new Set();
+    const norm = typeof normalizeArabicText === "function" ? normalizeArabicText : (s => String(s || "").trim().toLowerCase());
+
+    const pushUnique = (item) => {
+      const key = norm(item.title);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      items.push(item);
+    };
+
+    // 1. Close external matches (Crossref / OpenAlex / DOAJ) — e.g. Arabic/international journals with slightly different words
+    for (const ext of (Array.isArray(externalSuggestions) ? externalSuggestions : [])) {
+      if (!ext || !ext.title) continue;
+      pushUnique({
+        kind: "external",
+        title: ext.title,
+        subtitle: ext.publisher || "",
+        issn: Array.isArray(ext.issns) && ext.issns[0] ? ext.issns[0] : "",
+        badge: "مجلة عالمية",
+        quartile: ""
+      });
+    }
+
+    // 2. Close Scopus matches (when English title wasn't an exact 100% match)
+    for (const sc of (Array.isArray(scopusMatches) ? scopusMatches : [])) {
+      if (!sc || !sc.title) continue;
+      pushUnique({
+        kind: "scopus",
+        title: sc.title,
+        subtitle: sc.publisher || "",
+        issn: sc.issn || sc.eIssn || "",
+        badge: sc.isCovered ? (sc.bestQuartile ? `Scopus ${sc.bestQuartile}` : "Scopus") : "متوقفة في Scopus",
+        quartile: sc.bestQuartile || "",
+        isCovered: Boolean(sc.isCovered)
+      });
+    }
+
+    // 3. Close local Iraqi IASJ journals (when query is not an ISSN)
+    if (query && !normalizeIssnInput(query)) {
+      const localIasj = searchIasjLocal(query, 5);
+      for (const j of localIasj) {
+        pushUnique({
+          kind: "iasj",
+          iasjId: j.id,
+          title: j.ar,
+          subtitle: j.en || "",
+          issn: "",
+          badge: `مجلة محلية • IASJ #${j.id}`,
+          quartile: ""
+        });
+      }
+    }
+
+    return items.slice(0, 8);
+  }
+
+  async function callWorkerApi(bodyObj, signal = null) {
+    const fetchOpts = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         [CFG.requestHeaderName]: CFG.requestHeaderValue
       },
       body: JSON.stringify(bodyObj)
-    });
+    };
+    if (signal) fetchOpts.signal = signal;
+    const res = await fetch(CFG.apiBaseUrl, fetchOpts);
 
     let data = null;
     try {
@@ -894,11 +1115,14 @@
 
     // Priority 7: Not found in Scopus and not in IASJ
     if (!res.externalMeta) {
+      const hasDidYouMean = Array.isArray(res.didYouMean) && res.didYouMean.length > 0;
       return {
         level: "warning",
         badge: "تنبيه",
-        title: "لا توجد معلومات حول هذه المجلة",
-        description: "يُنصح بالبحث عبر رقم الـ ISSN لدقة النتائج.",
+        title: hasDidYouMean ? "لم يتم العثور على مجلة مطابقة تماماً لهذا الاسم" : "لا توجد معلومات حول هذه المجلة",
+        description: hasDidYouMean
+          ? "اختر المجلة المقصودة من الاقتراحات أدناه، أو ابحث عبر رقم الـ ISSN لدقة النتائج."
+          : "يُنصح بالبحث عبر رقم الـ ISSN لدقة النتائج.",
         hideDisplayTitle: true,
         hidePrint: true,
         icon: "fa-circle-exclamation"
@@ -1376,11 +1600,70 @@
   function renderOtherMatchesCard(res) {
     const card = document.getElementById("other-matches-card");
     const list = Array.isArray(res.matches) ? res.matches : [];
+    const didYouMean = Array.isArray(res.didYouMean) ? res.didYouMean : [];
 
     // Hide similar-name table when a specific primary journal match is already identified
-    if (res.mode !== "publisher" && res.primary) {
+    if (res.mode !== "publisher" && (res.primary || res.iasjMatch || res.externalMeta)) {
       card.classList.add("hidden");
       card.innerHTML = "";
+      return;
+    }
+
+    // "Did you mean?" suggestions view when exact journal name was not found
+    if (res.mode !== "publisher" && didYouMean.length > 0) {
+      const heading = didYouMean.length === 1
+        ? "هل تقصد هذه المجلة؟"
+        : `هل تقصد إحدى هذه المجلات؟ (${didYouMean.length} اقتراح)`;
+
+      card.classList.remove("hidden");
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-lightbulb"></i>
+            </div>
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(heading)}</h3>
+              <p class="text-[11px] text-slate-500">اضغط على المجلة المقصودة لتعبئتها في شريط البحث وفحصها مباشرة</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="divide-y divide-slate-100 rounded-2xl border border-slate-200 overflow-hidden bg-white">
+          ${didYouMean.map(item => {
+            const isArabic = /[\u0600-\u06FF]/.test(item.title);
+            const badgeCls = item.kind === "iasj"
+              ? "bg-primary-50 text-primary-800 border-primary-200"
+              : (item.kind === "scopus" && item.isCovered)
+                ? "bg-primary-900 text-white border-primary-900"
+                : "bg-slate-100 text-slate-700 border-slate-200";
+            const actionAttrs = item.kind === "iasj"
+              ? `data-pick-iasj-id="${escapeHtml(item.iasjId)}"`
+              : `data-pick-suggested-title="${escapeHtml(item.title)}" data-pick-suggested-issn="${escapeHtml(item.issn || "")}"`;
+            return `
+              <div class="p-3.5 sm:p-4 hover:bg-primary-50/50 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-extrabold ${badgeCls}">
+                      ${escapeHtml(item.badge)}
+                    </span>
+                    ${item.issn ? `<span class="text-[11px] font-mono font-bold text-primary-800" dir="ltr">ISSN: ${escapeHtml(item.issn)}</span>` : ""}
+                  </div>
+                  <div class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug break-words" dir="${isArabic ? "rtl" : "ltr"}">
+                    ${escapeHtml(item.title)}
+                  </div>
+                  ${item.subtitle ? `<div class="text-[11px] text-slate-500 break-words" dir="auto">${escapeHtml(item.subtitle)}</div>` : ""}
+                </div>
+                <button type="button" ${actionAttrs}
+                        class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary-800 hover:bg-primary-900 text-white text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer">
+                  <i class="fa-solid fa-magnifying-glass text-[10px] text-primary-200"></i>
+                  <span>فحص هذه المجلة</span>
+                </button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
       return;
     }
 
