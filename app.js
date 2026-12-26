@@ -2141,12 +2141,20 @@
       </tr>
     `).join("");
 
+    const rawVerdictLabel = verdict.badge || verdict.title || "";
+    const printVerdictLabel = rawVerdictLabel === "مجلة عالمية ضمن تصنيف Scopus"
+      ? "مجلة عالمية معتمدة ضمن مستوعب Scopus"
+      : rawVerdictLabel === "مجلة محلية ضمن تصنيف Scopus"
+        ? "مجلة محلية معتمدة ضمن مستوعب Scopus"
+        : rawVerdictLabel === "دار نشر ضمن تصنيف Scopus"
+          ? "دار نشر معتمد ضمن مستوعب Scopus"
+          : rawVerdictLabel;
+
     el.innerHTML = `
       <div style="border-bottom:2px solid #082f49;padding-bottom:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;">
         <div style="font-size:12px;line-height:1.7;">
-          <div style="font-weight:900;font-size:14px;">جمهورية العراق — وزارة التعليم العالي والبحث العلمي</div>
-          <div style="font-weight:700;">جامعة الكوفة — كلية التخطيط العمراني</div>
-          <div>بوابة فحص رصانة المجلات العلمية للباحثين وطلبة الدراسات العليا</div>
+          <div style="font-weight:900;font-size:14px;">جامعة الكوفة — كلية التخطيط العمراني</div>
+          <div style="font-weight:700;">منصة فضاء الباحث العراقي</div>
         </div>
         <img src="logo.png" alt="Logo" style="width:70px;height:70px;object-fit:contain;">
         <div style="font-size:11px;text-align:left;line-height:1.7;" dir="ltr">
@@ -2156,10 +2164,10 @@
         </div>
       </div>
 
-      <h2 style="text-align:center;font-size:16px;font-weight:900;margin:0 0 14px 0;">بطاقة فحص رصانة مجلة علمية</h2>
+      <h2 style="text-align:center;font-size:16px;font-weight:900;margin:0 0 14px 0;">نتيجة الفحص</h2>
 
       <div style="border:2px solid #082f49;border-radius:10px;padding:12px 14px;margin-bottom:16px;background:#f8fafc;">
-        <div style="font-size:13px;font-weight:900;margin-bottom:4px;">النتيجة النهائية: ${escapeHtml(verdict.badge || verdict.title)}</div>
+        <div style="font-size:13px;font-weight:900;margin-bottom:4px;">النتيجة : ${escapeHtml(printVerdictLabel)}</div>
         ${verdict.description ? `<div style="font-size:12px;line-height:1.7;">${escapeHtml(verdict.description)}</div>` : ""}
       </div>
 
@@ -2182,13 +2190,13 @@
             <td style="border:1px solid #334155;padding:7px;">${sc ? `${escapeHtml(sc.coverageStatusAr)} — ${escapeHtml(sc.coverageYearsAr)}` : ((res.scopusAuthBlocked || res.upstreamUnavailable) ? "تعذر التحقق من سكوباس حالياً (بانتظار إكمال تفعيل ربط الخادم)" : "غير مفهرسة في سكوباس")}</td>
           </tr>
           <tr>
-            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">الربع التصنيفي ومعامل التأثير (Cs Tracker)</th>
+            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">التصنيف <span dir="ltr">&amp; CiteScore</span></th>
             <td style="border:1px solid #334155;padding:7px;">
               ${sc ? `Quartile: <strong>${escapeHtml(sc.bestQuartile || "—")}</strong> | Cs Tracker: <strong>${escapeHtml(sc.citeScoreTracker || sc.citeScore || "—")}</strong> | SJR: ${escapeHtml(sc.sjr || "—")} | SNIP: ${escapeHtml(sc.snip || "—")}` : "—"}
             </td>
           </tr>
           <tr>
-            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">بوابة المجلات العراقية (IASJ)</th>
+            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">هل المجلة محلية ؟</th>
             <td style="border:1px solid #334155;padding:7px;">${iasj ? `معتمدة ضمن IASJ (#${escapeHtml(iasj.id)}) — ${escapeHtml(iasj.ar)}` : "ليست ضمن المجلات المحلية العراقية"}</td>
           </tr>
           <tr>
