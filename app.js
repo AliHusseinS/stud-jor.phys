@@ -1009,27 +1009,34 @@
 
     section.classList.remove("hidden");
     const qInfo = getQuartileStyle(sc.bestQuartile);
+    const curYear = new Date().getUTCFullYear();
+    const endYrNum = parseInt(sc.coverageEndYear || "", 10);
+    let coverageRangeShort = "";
+    if (sc.isCovered) {
+      if (sc.coverageStartYear && sc.coverageEndYear && !isNaN(endYrNum) && endYrNum >= curYear - 1) {
+        coverageRangeShort = `${sc.coverageStartYear} حتى ${sc.coverageEndYear}`;
+      } else if (sc.coverageStartYear) {
+        coverageRangeShort = `${sc.coverageStartYear} حتى الآن`;
+      }
+    } else if (sc.coverageStartYear && sc.coverageEndYear) {
+      coverageRangeShort = `${sc.coverageStartYear} حتى ${sc.coverageEndYear}`;
+    } else {
+      coverageRangeShort = sc.coverageYearsAr || "";
+    }
 
     grid.innerHTML = `
       <!-- 1. الربع التصنيفي -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
-        <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center justify-between gap-2 mb-3">
           <span class="text-xs font-bold text-slate-500">تقع ضمن الربع :</span>
           <span class="w-7 h-7 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-xs shrink-0">
             <i class="fa-solid fa-chart-simple"></i>
           </span>
         </div>
-        <div class="flex items-center gap-3">
-          <span class="inline-flex items-center justify-center min-w-[60px] h-12 px-3 rounded-2xl text-xl sm:text-2xl font-black font-mono ${qInfo.cls}">
-            ${escapeHtml(sc.bestQuartile || "N/A")}
+        <div class="flex items-center justify-center py-1">
+          <span class="inline-flex items-center justify-center min-w-[72px] h-14 px-5 rounded-2xl text-2xl sm:text-3xl font-black font-mono ${qInfo.cls}">
+            ${escapeHtml(sc.bestQuartile || "—")}
           </span>
-          <div class="min-w-0">
-            <div class="text-xs font-extrabold text-slate-800">${escapeHtml(qInfo.labelAr)}</div>
-            <div class="text-[11px] text-slate-500 font-mono mt-0.5">
-              ${sc.bestPercentile !== null ? `أعلى نسبة: ${escapeHtml(sc.bestPercentile)}%` : "لا تتوفر نسبة مئوية"}
-              ${sc.quartileYear ? ` (${escapeHtml(sc.quartileYear)})` : ""}
-            </div>
-          </div>
         </div>
       </div>
 
@@ -1043,9 +1050,9 @@
         </div>
         <div>
           <div class="text-sm sm:text-base font-black ${sc.isCovered ? "text-primary-900" : "text-slate-900"}">
-            ${sc.isCovered ? "تغطية مستمرة (Active)" : "تغطية متوقفة (Discontinued)"}
+            ${sc.isCovered ? "ضمن تصنيف سكوباس" : "تغطية متوقفة"}
           </div>
-          <div class="text-xs font-semibold text-slate-600 mt-1">${escapeHtml(sc.coverageYearsAr)}</div>
+          ${coverageRangeShort ? `<div class="text-xs font-semibold text-slate-600 mt-1">${escapeHtml(coverageRangeShort)}</div>` : ""}
         </div>
       </div>
 
