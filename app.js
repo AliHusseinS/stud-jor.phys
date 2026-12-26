@@ -1124,11 +1124,6 @@
     const eIssn = sc?.eIssn || iasjD?.eIssn || ext?.issns?.[1] || "—";
     const typeLabel = sc ? translateAggregationType(sc.aggregationType) : (res.iasjMatch ? "مجلة أكاديمية عراقية (IASJ)" : translateAggregationType(ext?.type));
     const oaLabel = sc ? (sc.openAccess ? "نعم (Open Access)" : "اشتراك / هجين") : "غير محدد";
-    const scopusUrl = sanitizeUrl(sc?.scopusUrl) || `https://www.scopus.com/sources.uri?search=${encodeURIComponent(title)}`;
-    const scimagoUrl = `https://www.scimagojr.com/journalsearch.php?q=${encodeURIComponent(printIssn !== "—" ? printIssn : title)}`;
-    const clarivateUrl = `https://mjl.clarivate.com/search-results?issn=${encodeURIComponent(printIssn !== "—" ? printIssn : title)}`;
-    const ministryUrl = "https://jor.rdd.edu.iq/";
-
     const pubIsPred = Boolean(res.predatoryPublisher?.isPredatory);
 
     card.innerHTML = `
@@ -1136,37 +1131,33 @@
         <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center">
           <i class="fa-solid fa-id-card"></i>
         </div>
-        <div>
-          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">البطاقة التعريفية للمجلة والناشر</h3>
-          <p class="text-[11px] text-slate-500">البيانات الببليوغرافية والروابط الرسمية للتحقق</p>
-        </div>
+        <h3 class="text-sm sm:text-base font-extrabold text-slate-900">معلومات تفصيلية</h3>
       </div>
 
       <dl class="divide-y divide-slate-100 text-xs sm:text-sm">
         <div class="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1">
-          <dt class="font-bold text-slate-500 shrink-0">اسم المجلة الرسمي:</dt>
+          <dt class="font-bold text-slate-500 shrink-0">المجلة :</dt>
           <dd class="font-extrabold text-slate-900 sm:text-left break-words">${escapeHtml(title)}</dd>
         </div>
         <div class="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1">
-          <dt class="font-bold text-slate-500 shrink-0">دار النشر / الجهة المصدرة:</dt>
+          <dt class="font-bold text-slate-500 shrink-0">دار النشر :</dt>
           <dd class="font-bold sm:text-left break-words flex items-center sm:justify-end gap-2 flex-wrap">
             <span class="${pubIsPred ? "text-slate-900" : "text-slate-800"}">${escapeHtml(publisher)}</span>
-            ${publisher !== "غير متوفر" ? (pubIsPred
+            ${publisher !== "غير متوفر" && pubIsPred
               ? `<span class="px-2 py-0.5 rounded-md bg-slate-900 text-white border border-slate-900 text-[10px] font-extrabold">دار نشر غير معتمدة</span>`
-              : `<span class="px-2 py-0.5 rounded-md bg-primary-50 text-primary-800 border border-primary-200 text-[10px] font-bold">سليمة من القوائم المفترسة</span>`
-            ) : ""}
+              : ""}
           </dd>
         </div>
         <div class="py-2.5 flex justify-between gap-2">
-          <dt class="font-bold text-slate-500">الرقم المعياري Print ISSN:</dt>
+          <dt class="font-bold text-slate-500">Print ISSN:</dt>
           <dd class="font-mono font-extrabold text-primary-800" dir="ltr">${escapeHtml(printIssn)}</dd>
         </div>
         <div class="py-2.5 flex justify-between gap-2">
-          <dt class="font-bold text-slate-500">الرقم الإلكتروني e-ISSN:</dt>
+          <dt class="font-bold text-slate-500">e-ISSN:</dt>
           <dd class="font-mono font-extrabold text-primary-800" dir="ltr">${escapeHtml(eIssn)}</dd>
         </div>
         <div class="py-2.5 flex justify-between gap-2">
-          <dt class="font-bold text-slate-500">نوع المصدر:</dt>
+          <dt class="font-bold text-slate-500">تصنيف المجلة :</dt>
           <dd class="font-semibold text-slate-800">${escapeHtml(typeLabel)}</dd>
         </div>
         ${sc ? `
@@ -1180,25 +1171,6 @@
           </div>
         ` : ""}
       </dl>
-
-      <!-- روابط التحقق الرسمية -->
-      <div class="pt-3 border-t border-slate-100">
-        <div class="text-[11px] font-bold text-slate-500 mb-2">روابط التحقق المباشرة في المواقع الرسمية:</div>
-        <div class="flex flex-wrap gap-2">
-          <a href="${escapeHtml(sanitizeUrl(scopusUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100 text-primary-900 border border-primary-200 text-xs font-bold transition">
-            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Scopus الرسمي
-          </a>
-          <a href="${escapeHtml(sanitizeUrl(scimagoUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100 text-primary-900 border border-primary-200 text-xs font-bold transition">
-            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> ScimagoJR
-          </a>
-          <a href="${escapeHtml(sanitizeUrl(clarivateUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100 text-primary-900 border border-primary-200 text-xs font-bold transition">
-            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Clarivate MJL
-          </a>
-          <a href="${escapeHtml(sanitizeUrl(ministryUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100 text-primary-900 border border-primary-200 text-xs font-bold transition">
-            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> بوابة الرصانة الوزارية
-          </a>
-        </div>
-      </div>
     `;
   }
 
@@ -1246,7 +1218,7 @@
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl ${anyHit ? "bg-primary-900 text-white border-primary-900" : "bg-primary-50 text-primary-800 border-primary-200"} border flex items-center justify-center">
-            <i class="fa-solid ${anyHit ? "fa-triangle-exclamation" : "fa-shield-check"}"></i>
+            <i class="fa-solid ${anyHit ? "fa-triangle-exclamation" : "fa-shield-halved"}"></i>
           </div>
           <div>
             <h3 class="text-sm sm:text-base font-extrabold text-slate-900">فحص القوائم المفترسة والمرفوضة (6 مصادر)</h3>
