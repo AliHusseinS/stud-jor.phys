@@ -23,7 +23,12 @@
   <script src="iasj_data.js?v=20261226g"></script>
   <script src="predatory_data.js?v=20261226g"></script>
 </head>
-<body class="text-slate-800 antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen">
+<body class="text-slate-800 antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen relative">
+
+  <!-- شعار خلفية الصفحة (علامة مائية خفيفة 50%) -->
+  <div class="no-print fixed inset-0 top-20 z-0 flex items-center justify-center pointer-events-none select-none overflow-hidden" aria-hidden="true">
+    <img src="mohesr-watermark.png" alt="" class="w-64 sm:w-80 md:w-[25rem] max-w-[75vw] h-auto object-contain opacity-50">
+  </div>
 
   <!-- ================= الشريط العلوي الرسمي (Header) ================= -->
   <header class="no-print bg-primary-900 border-b border-primary-800 text-white shadow-xl sticky top-0 z-40">
@@ -57,7 +62,7 @@
   </header>
 
   <!-- ================= المحتوى الرئيسي ================= -->
-  <main class="no-print flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+  <main class="no-print relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
 
     <!-- 1. لوحة البحث والفحص الرئيسية -->
     <section class="glass-card relative z-30 rounded-3xl border border-slate-200/90 overflow-visible">
@@ -113,36 +118,8 @@
       </div>
     </section>
 
-    <!-- 3. الحالة الافتراضية قبل أول فحص (بطاقات إرشادية للباحثين) -->
-    <section id="empty-welcome-section" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="bg-white/95 border border-slate-200/90 rounded-2xl p-5 shadow-sm space-y-2">
-        <div class="w-11 h-11 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-lg">
-          <i class="fa-solid fa-chart-line"></i>
-        </div>
-        <h3 class="font-extrabold text-slate-900 text-sm sm:text-base">فحص سكوباس والأرباع (Q1–Q4)</h3>
-        <p class="text-xs text-slate-600 leading-relaxed">
-          جلب مباشر لحالة الفهرسة والتغطية المستمرة أو المتوقفة (Discontinued)، وحساب الربع التصنيفي الدقيق لكل تخصص في Scopus مع مؤشرات CiteScore و SJR و SNIP.
-        </p>
-      </div>
-      <div class="bg-white/95 border border-slate-200/90 rounded-2xl p-5 shadow-sm space-y-2">
-        <div class="w-11 h-11 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-lg">
-          <i class="fa-solid fa-landmark"></i>
-        </div>
-        <h3 class="font-extrabold text-slate-900 text-sm sm:text-base">المجلات العلمية العراقية (IASJ)</h3>
-        <p class="text-xs text-slate-600 leading-relaxed">
-          إكمال تلقائي ذكي لأسماء المجلات العراقية المعتمدة في بوابة وزارة التعليم العالي، وجلب رقم المعيار الدولي ISSN والموقع الرسمي والجهة المصدرة وفحص شمولها في سكوباس.
-        </p>
-      </div>
-      <div class="bg-white/95 border border-slate-200/90 rounded-2xl p-5 shadow-sm space-y-2">
-        <div class="w-11 h-11 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center text-lg">
-          <i class="fa-solid fa-shield-virus"></i>
-        </div>
-        <h3 class="font-extrabold text-slate-900 text-sm sm:text-base">كشف المجلات ودور النشر المفترسة</h3>
-        <p class="text-xs text-slate-600 leading-relaxed">
-          تدقيق فوري لكل من اسم المجلة ودار النشر مقابل 6 قوائم معتمدة تشمل قوائم وزارة التعليم العالي العراقية (المزيفة والمختطفة والتجارية) وقائمة بيل و PredatoryJournals.
-        </p>
-      </div>
-    </section>
+    <!-- 3. مساحة الصفحة الافتراضية قبل أول فحص -->
+    <section id="empty-welcome-section" class="min-h-[45vh]" aria-hidden="true"></section>
 
     <!-- 4. لوحة عرض نتائج الفحص الشاملة -->
     <section id="results-dashboard" class="hidden relative z-10 space-y-5 animate-result">
@@ -205,7 +182,7 @@
   </main>
 
   <!-- ================= التذييل الرسمي ================= -->
-  <footer class="no-print mt-10 bg-primary-900 text-slate-200 border-t border-primary-800">
+  <footer class="no-print relative z-10 mt-10 bg-primary-900 text-slate-200 border-t border-primary-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
       <div class="flex items-center gap-2.5">
         <i class="fa-solid fa-shield-halved text-primary-200"></i>
