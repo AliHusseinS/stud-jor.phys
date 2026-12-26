@@ -850,14 +850,11 @@
 
     // Priority 5: Official Local Iraqi Journal (IASJ)
     if (hasIasj) {
-      const noteScopus = res.scopusAuthBlocked
-        ? " (ملاحظة: فحص شمولها في سكوباس بانتظار إكمال تفعيل ربط خادم سكوباس)."
-        : " وهي غير مفهرسة حالياً ضمن مستوعب سكوباس (مجلة محلية معتمدة).";
       return {
         level: "teal",
-        badge: `مجلة عراقية محلية معتمدة (IASJ #${res.iasjMatch.journal.id})`,
-        title: "مجلة علمية عراقية رصينة ومعتمدة ضمن بوابة المجلات العراقية (IASJ)",
-        description: `المجلة مسجلة رسمياً في بوابة وزارة التعليم العالي والبحث العلمي للمجلات العراقية وسليمة من القوائم المفترسة.${noteScopus}`,
+        badge: "مجلة محلية",
+        title: "",
+        description: "",
         icon: "fa-landmark"
       };
     }
@@ -953,9 +950,12 @@
                 ` : ""}
               </div>
             ` : ""}
-            <h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(verdict.title)}</h2>
+            ${verdict.title
+              ? `<h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(verdict.title)}</h2>`
+              : `<h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(displayTitle)}</h2>`
+            }
             ${verdict.description ? `<p class="text-xs sm:text-sm opacity-90 leading-relaxed">${escapeHtml(verdict.description)}</p>` : ""}
-            <div class="text-xs font-semibold text-slate-600 break-words">${escapeHtml(displayTitle)}</div>
+            ${verdict.title ? `<div class="text-xs font-semibold text-slate-600 break-words">${escapeHtml(displayTitle)}</div>` : ""}
           </div>
         </div>
 
