@@ -5,7 +5,7 @@ window.UOK_PORTAL_CONFIG = Object.freeze({
   requestHeaderValue: "UOK-Journal-Checker",
   portalVersion: "2.0",
   institutionAr: "جامعة الكوفة — كلية التخطيط العمراني",
-  portalTitleAr: "بوابة فحص رصانة المجلات العلمية",
+  portalTitleAr: "منصة فضاء الباحث العراقي",
   domain: "jor.physplan.com"
 });
 
