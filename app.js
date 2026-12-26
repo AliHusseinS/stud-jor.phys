@@ -98,7 +98,6 @@
     loadCachedCatalog();
     updateDatasetStats();
     updateHistoryBadge();
-    renderIasjBrowserList("");
     bindEvents();
     syncCatalogFromWorker(true);
   });
@@ -200,17 +199,33 @@
       });
 
       queryInput.addEventListener("focus", () => {
-        if (queryInput.value.trim().length >= 2) {
-          renderIasjAutocomplete(queryInput.value.trim());
+        const trimmed = queryInput.value.trim();
+        if (trimmed.length >= 2 && !state.selectedIasj) {
+          renderIasjAutocomplete(trimmed);
         }
       });
-    }
 
-    // Dedicated IASJ Browser Filter
-    const iasjBrowserSearch = document.getElementById("iasj-browser-search");
-    if (iasjBrowserSearch) {
-      iasjBrowserSearch.addEventListener("input", (e) => {
-        renderIasjBrowserList(e.target.value);
+      queryInput.addEventListener("keydown", (e) => {
+        const dropdown = document.getElementById("iasj-autocomplete-dropdown");
+        if (!dropdown || dropdown.classList.contains("hidden")) return;
+        const items = Array.from(dropdown.querySelectorAll("[data-pick-iasj-id]"));
+        if (items.length === 0) return;
+
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const curIdx = items.findIndex(el => el.classList.contains("bg-emerald-100"));
+          const nextIdx = e.key === "ArrowDown"
+            ? (curIdx + 1) % items.length
+            : (curIdx <= 0 ? items.length - 1 : curIdx - 1);
+          items.forEach((el, idx) => el.classList.toggle("bg-emerald-100", idx === nextIdx));
+          items[nextIdx].scrollIntoView({ block: "nearest" });
+        } else if (e.key === "Enter") {
+          const active = items.find(el => el.classList.contains("bg-emerald-100"));
+          if (active) {
+            e.preventDefault();
+            selectIasjJournalById(active.getAttribute("data-pick-iasj-id"), true);
+          }
+        }
       });
     }
   }
@@ -226,9 +241,6 @@
         updateSmartDetectHint("");
         updateLivePredatoryWarning("");
         hideIasjAutocomplete();
-        break;
-      case "toggle-iasj-browser":
-        toggleIasjBrowser();
         break;
       case "clear-iasj-selection":
         clearIasjSelection();
@@ -285,22 +297,6 @@
     }
   }
 
-  function toggleIasjBrowser(forceState) {
-    const panel = document.getElementById("iasj-browser-panel");
-    const chevron = document.getElementById("iasj-toggle-chevron");
-    if (!panel) return;
-    const shouldShow = typeof forceState === "boolean" ? forceState : panel.classList.contains("hidden");
-    panel.classList.toggle("hidden", !shouldShow);
-    if (chevron) chevron.classList.toggle("rotate-180", shouldShow);
-    if (shouldShow) {
-      const filterInput = document.getElementById("iasj-browser-search");
-      if (filterInput) {
-        renderIasjBrowserList(filterInput.value);
-        filterInput.focus();
-      }
-    }
-  }
-
   function setQueryInput(value) {
     const input = document.getElementById("journal-query-input");
     const clearBtn = document.getElementById("btn-clear-input");
@@ -332,41 +328,159 @@
     };
   }
 
+  function stripArabicPrefix(token) {
+    let t = String(token || "");
+    if (t.length >= 5 && t.startsWith("ال")) t = t.slice(2);
+    else if (t.length >= 5 && t.startsWith("لل")) t = t.slice(2);
+    return t;
+  }
+
+  function isWithinOneEdit(a, b) {
+    if (a === b) return true;
+    const la = a.length;
+    const lb = b.length;
+    if (Math.abs(la - lb) > 1) return false;
+    if (la < 4 || lb < 4) return false;
+    let i = 0;
+    let j = 0;
+    let edits = 0;
+    while (i < la && j < lb) {
+      if (a[i] === b[j]) {
+        i++;
+        j++;
+      } else {
+        if (++edits > 1) return false;
+        if (la > lb) i++;
+        else if (lb > la) j++;
+        else { i++; j++; }
+      }
+    }
+    if (i < la || j < lb) edits++;
+    return edits <= 1;
+  }
+
+  function diceSimilarity(a, b) {
+    if (!a || !b || a.length < 3 || b.length < 3) return 0;
+    const bigramsA = new Map();
+    for (let i = 0; i < a.length - 1; i++) {
+      const bg = a.slice(i, i + 2);
+      bigramsA.set(bg, (bigramsA.get(bg) || 0) + 1);
+    }
+    let inter = 0;
+    for (let i = 0; i < b.length - 1; i++) {
+      const bg = b.slice(i, i + 2);
+      const cnt = bigramsA.get(bg) || 0;
+      if (cnt > 0) {
+        inter++;
+        bigramsA.set(bg, cnt - 1);
+      }
+    }
+    return (2 * inter) / ((a.length - 1) + (b.length - 1));
+  }
+
+  const IASJ_GENERIC_STOPWORDS = new Set([
+    "مجله", "جامعه", "كليه", "علوم", "للعلوم", "العلوم", "العلميه", "علميه", "دراسات", "بحوث", "ابحاث",
+    "العراقيه", "العراق", "دوريه", "في", "من", "على", "عن", "الي", "مع", "و",
+    "journal", "journals", "of", "the", "and", "for", "in", "on", "to", "international",
+    "science", "sciences", "scientific", "research", "researches", "studies", "review",
+    "reviews", "university", "college", "applied", "academic", "academy", "medical", "engineering"
+  ]);
+
   function searchIasjLocal(query, limit) {
     if (typeof IASJ_MASTER_JOURNALS === "undefined" || !Array.isArray(IASJ_MASTER_JOURNALS)) return [];
     const qRaw = String(query || "").trim();
-    if (!qRaw) return IASJ_MASTER_JOURNALS.slice(0, limit || 60);
+    if (!qRaw || qRaw.length < 2) return [];
 
-    const qNorm = typeof normalizeArabicText === "function" ? normalizeArabicText(qRaw) : qRaw.toLowerCase();
-    const qLower = qRaw.toLowerCase();
+    const norm = typeof normalizeArabicText === "function" ? normalizeArabicText : (s => String(s || "").trim().toLowerCase());
+    const qNorm = norm(qRaw);
+    if (!qNorm) return [];
+
+    const hasArabic = /[\u0600-\u06FF]/.test(qRaw);
+    const qTokensAll = qNorm.split(" ").filter(t => t.length >= 2);
+    const qTokensSig = qTokensAll.filter(t => !IASJ_GENERIC_STOPWORDS.has(t) && !IASJ_GENERIC_STOPWORDS.has(stripArabicPrefix(t)));
+
+    // For English queries with ONLY generic stopwords (e.g. "science", "journal of science"), wait for a distinctive word
+    if (!hasArabic && qTokensSig.length === 0 && qTokensAll.length < 3) {
+      return [];
+    }
 
     const scored = [];
     for (const j of IASJ_MASTER_JOURNALS) {
-      const arNorm = typeof normalizeArabicText === "function" ? normalizeArabicText(j.ar) : (j.ar || "").toLowerCase();
-      const enLower = (j.en || "").toLowerCase();
-      const idStr = String(j.id || "");
+      const arFull = norm(j.ar);
+      const enFull = norm(j.en);
+      const arTitle = norm(String(j.ar || "").split("-")[0]);
+      const enTitle = norm(String(j.en || "").split("-")[0]);
       let score = 0;
 
-      if (idStr === qLower) score = 100;
-      else if (arNorm === qNorm || enLower === qLower) score = 95;
-      else if (arNorm.startsWith(qNorm) || enLower.startsWith(qLower)) score = 80;
-      else if (arNorm.includes(qNorm) || enLower.includes(qLower)) score = 60;
-      else {
-        const tokens = qNorm.split(" ").filter(t => t.length >= 2);
-        if (tokens.length >= 2) {
-          let hits = 0;
-          for (const t of tokens) {
-            if (arNorm.includes(t) || enLower.includes(t)) hits++;
+      if (String(j.id) === qNorm) {
+        score = 100;
+      } else if (arFull === qNorm || enFull === qNorm || arTitle === qNorm || enTitle === qNorm) {
+        score = 98;
+      } else if (arTitle.startsWith(qNorm) || enTitle.startsWith(qNorm) || arFull.startsWith(qNorm) || enFull.startsWith(qNorm)) {
+        score = 88;
+      } else if ((hasArabic && qNorm.length >= 2 || (!hasArabic && qNorm.length >= 4)) && (arTitle.includes(qNorm) || enTitle.includes(qNorm) || arFull.includes(qNorm) || enFull.includes(qNorm))) {
+        score = (arTitle.includes(qNorm) || enTitle.includes(qNorm)) ? 78 : 70;
+      } else if (qTokensAll.length > 0) {
+        const jWords = (arFull + " " + enFull).split(" ").filter(Boolean);
+        const jStripped = jWords.map(stripArabicPrefix);
+
+        let allMatched = 0;
+        let sigMatched = 0;
+        for (const qt of qTokensAll) {
+          const qtS = stripArabicPrefix(qt);
+          const isSig = !IASJ_GENERIC_STOPWORDS.has(qt) && !IASJ_GENERIC_STOPWORDS.has(qtS);
+          let hit = false;
+          for (let k = 0; k < jWords.length; k++) {
+            const jw = jWords[k];
+            const jwS = jStripped[k];
+            if (jw === qt || jwS === qtS) { hit = true; break; }
+            if (qtS.length >= 3 && (jw.startsWith(qt) || jwS.startsWith(qtS))) { hit = true; break; }
+            if (qtS.length >= 4 && isWithinOneEdit(qtS, jwS)) { hit = true; break; }
           }
-          if (hits === tokens.length) score = 50;
+          if (hit) {
+            allMatched++;
+            if (isSig) sigMatched++;
+          }
+        }
+
+        const allRatio = allMatched / qTokensAll.length;
+        const sigRatio = qTokensSig.length > 0 ? (sigMatched / qTokensSig.length) : 0;
+
+        if (hasArabic) {
+          if (allMatched === qTokensAll.length) {
+            score = 68;
+          } else if (qTokensSig.length > 0 && sigMatched >= 1 && (sigRatio >= 0.5 || allRatio >= 0.5)) {
+            score = Math.round(42 + sigRatio * 22 + allRatio * 8);
+          } else if (qTokensSig.length === 0 && allRatio >= 0.65) {
+            score = Math.round(35 + allRatio * 20);
+          }
+        } else {
+          // Strict enough for English so international journals like "Nature Reviews Clinical Oncology" stay clean!
+          if (allMatched === qTokensAll.length && sigMatched >= 1) {
+            score = 68;
+          } else if (qTokensSig.length >= 1 && sigMatched === qTokensSig.length && allRatio >= 0.6) {
+            score = Math.round(48 + allRatio * 18);
+          } else if (qTokensAll.length === 1 && sigMatched === 1 && qNorm.length >= 4) {
+            score = 56;
+          }
+        }
+
+        // Arabic bigram similarity fallback for minor typos in multi-char Arabic phrases
+        if (score === 0 && hasArabic && qNorm.length >= 5) {
+          const dice = Math.max(diceSimilarity(qNorm, arTitle), diceSimilarity(qNorm, arFull) * 0.9);
+          if (dice >= 0.52) {
+            score = Math.round(dice * 65);
+          }
         }
       }
 
-      if (score > 0) scored.push({ journal: j, score });
+      if (score >= 38) {
+        scored.push({ journal: j, score });
+      }
     }
 
     scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, limit || 12).map(x => x.journal);
+    return scored.slice(0, limit || 8).map(x => x.journal);
   }
 
   function renderIasjAutocomplete(query) {
@@ -386,7 +500,7 @@
       return;
     }
 
-    if (countEl) countEl.textContent = `${matches.length} مطابقة`;
+    if (countEl) countEl.textContent = `${matches.length} اقتراح`;
     list.innerHTML = matches.map(j => `
       <button type="button" data-pick-iasj-id="${escapeHtml(j.id)}"
               class="w-full text-right px-4 py-2.5 hover:bg-emerald-50/80 transition flex items-start justify-between gap-3 cursor-pointer">
@@ -394,8 +508,8 @@
           <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words">${escapeHtml(j.ar)}</div>
           <div class="text-[11px] text-slate-500 leading-snug break-words mt-0.5" dir="ltr">${escapeHtml(j.en)}</div>
         </div>
-        <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold font-mono mt-0.5">
-          IASJ #${escapeHtml(j.id)}
+        <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold font-mono mt-0.5">
+          #${escapeHtml(j.id)}
         </span>
       </button>
     `).join("");
@@ -408,45 +522,12 @@
     if (dropdown) dropdown.classList.add("hidden");
   }
 
-  function renderIasjBrowserList(filterText) {
-    const list = document.getElementById("iasj-browser-list");
-    const countEl = document.getElementById("iasj-browser-count");
-    if (!list) return;
-
-    const totalAll = typeof IASJ_MASTER_JOURNALS !== "undefined" ? IASJ_MASTER_JOURNALS.length : 0;
-    const matches = searchIasjLocal(filterText, filterText.trim() ? 80 : 60);
-
-    if (countEl) {
-      countEl.textContent = filterText.trim() ? `${matches.length} نتيجة` : `${totalAll} مجلة`;
-    }
-
-    if (matches.length === 0) {
-      list.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">لا توجد مجلة عراقية مطابقة للبحث "${escapeHtml(filterText)}".</div>`;
-      return;
-    }
-
-    list.innerHTML = matches.map(j => `
-      <button type="button" data-pick-iasj-id="${escapeHtml(j.id)}"
-              class="w-full text-right px-4 py-3 hover:bg-emerald-50/70 transition flex items-center justify-between gap-3 cursor-pointer">
-        <div class="min-w-0 flex-1">
-          <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug">${escapeHtml(j.ar)}</div>
-          <div class="text-[11px] text-slate-500 mt-0.5" dir="ltr">${escapeHtml(j.en)}</div>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold font-mono">#${escapeHtml(j.id)}</span>
-          <span class="px-2.5 py-1 rounded-lg bg-primary-800 text-white text-[11px] font-bold">فحص</span>
-        </div>
-      </button>
-    `).join("");
-  }
-
   function selectIasjJournalById(id, runImmediately) {
     if (typeof IASJ_MASTER_JOURNALS === "undefined") return;
     const found = IASJ_MASTER_JOURNALS.find(j => String(j.id) === String(id));
     if (!found) return;
 
     state.selectedIasj = found;
-    toggleIasjBrowser(false);
     setQueryInput(found.ar);
     hideIasjAutocomplete();
 
@@ -495,7 +576,6 @@
   }
 
   function runExampleQuery(query) {
-    toggleIasjBrowser(false);
     clearIasjSelection();
     setQueryInput(query);
     if (/[\u0600-\u06FF]/.test(query)) {
@@ -509,7 +589,6 @@
   }
 
   function resetToHome() {
-    toggleIasjBrowser(false);
     clearIasjSelection();
     setQueryInput("");
     updateSmartDetectHint("");
@@ -541,7 +620,6 @@
     }
 
     hideIasjAutocomplete();
-    toggleIasjBrowser(false);
 
     // Check if query strictly matches an Iraqi IASJ journal locally
     let localIasjMatch = null;
