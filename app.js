@@ -1630,13 +1630,8 @@
 
     card.innerHTML = `
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-        <div class="flex items-center gap-2.5">
-          <div id="pred-header-icon" class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center transition-colors duration-300">
-            <i class="fa-solid fa-shield-halved"></i>
-          </div>
-          <div>
-            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(cardTitle)}</h3>
-          </div>
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(cardTitle)}</h3>
         </div>
         <span id="pred-audit-badge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-primary-50 text-primary-800 border border-primary-200 inline-flex items-center gap-1.5 transition-all duration-300 shrink-0">
           <i class="fa-solid fa-circle-notch fa-spin text-[10px]"></i>
@@ -1806,7 +1801,6 @@
           const bar = document.getElementById("pred-progress-fill");
           const shimmer = document.getElementById("pred-progress-shimmer");
           const badge = document.getElementById("pred-audit-badge");
-          const headerIcon = document.getElementById("pred-header-icon");
           const stageBox = document.getElementById("pred-stage-box");
           const stageDot = document.getElementById("pred-stage-dot");
           const stageText = document.getElementById("pred-stage-text");
@@ -1834,7 +1828,6 @@
               }
             }
             if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-rose-500 to-rose-700";
-            if (headerIcon) headerIcon.className = "w-9 h-9 rounded-xl bg-rose-600 text-white border border-rose-600 flex items-center justify-center transition-colors duration-300";
             if (badge) {
               badge.className = "px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-600 text-white border border-rose-600 inline-flex items-center gap-1 shrink-0 audit-pop-in";
               badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-[10px]"></i><span>${escapeHtml(badgeFlaggedLabel)}</span>`;
@@ -1882,7 +1875,6 @@
               subEl.className = "text-xs font-black text-emerald-700 mt-1.5 leading-tight";
             }
             if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-emerald-500 to-emerald-700";
-            if (headerIcon) headerIcon.className = "w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center transition-colors duration-300";
             if (badge) {
               badge.className = "px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1 shrink-0 audit-pop-in";
               badge.innerHTML = `<i class="fa-solid fa-circle-check text-[10px]"></i><span>${escapeHtml(badgeCleanLabel)}</span>`;
