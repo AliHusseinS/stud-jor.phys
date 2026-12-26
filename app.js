@@ -2200,18 +2200,18 @@
             <td style="border:1px solid #334155;padding:7px;">${iasj ? `معتمدة ضمن IASJ (#${escapeHtml(iasj.id)}) — ${escapeHtml(iasj.ar)}` : "ليست ضمن المجلات المحلية العراقية"}</td>
           </tr>
           <tr>
-            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">فحص القوائم المفترسة والمرفوضة</th>
+            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">${isPub ? "هل دار النشر معتمد ؟" : "هل المجلة معتمدة ؟"}</th>
             <td style="border:1px solid #334155;padding:7px;font-weight:bold;">
               ${(res.predatoryJournal?.isPredatory || res.predatoryPublisher?.isPredatory)
-                ? "تحذير: تم رصد تطابق في القوائم المفترسة / المرفوضة!"
-                : "سليمة — غير مدرجة في أي من القوائم الست (وزارة التعليم العالي + Beall's List + PredatoryJournals)"}
+                ? (isPub ? "دار نشر غير معتمد" : "مجلة غير معتمدة")
+                : (isPub ? "دار نشر معتمد" : "مجلة معتمدة")}
             </td>
           </tr>
         </tbody>
       </table>
 
       ${ranksRows ? `
-        <h3 style="font-size:13px;font-weight:900;margin:0 0 8px 0;">التصنيف حسب التخصصات في سكوباس (Scopus Subject Quartiles):</h3>
+        <h3 style="font-size:13px;font-weight:900;margin:0 0 8px 0;">المجلات المفهرسة ضمن سكوباس</h3>
         <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px;">
           <thead>
             <tr style="background:#f1f5f9;">
@@ -2224,10 +2224,6 @@
           <tbody>${ranksRows}</tbody>
         </table>
       ` : ""}
-
-      <div style="margin-top:20px;padding-top:10px;border-top:1px dashed #64748b;font-size:10px;color:#475569;text-align:center;">
-        صدرت هذه البطاقة إلكترونياً لأغراض الاسترشاد الأكاديمي للباحثين وطلبة الدراسات العليا عبر بوابة jor.physplan.com — جامعة الكوفة / كلية التخطيط العمراني.
-      </div>
     `;
   }
 
