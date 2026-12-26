@@ -1080,7 +1080,7 @@
     // Subject Area Quartiles Breakdown Table
     if (Array.isArray(sc.subjectRankings) && sc.subjectRankings.length > 0) {
       qCard.classList.remove("hidden");
-      qSub.textContent = `البيانات الرسمية حسب CiteScore ${sc.quartileYear || ""} (${sc.quartileStatus === "Complete" ? "تصنيف سنوي مكتمل" : "تقدير قيد التحديث In-Progress"})`;
+      if (qSub) qSub.textContent = "";
       qTbody.innerHTML = sc.subjectRankings.map(r => {
         const qs = getQuartileStyle(r.quartile);
         const pct = Math.max(0, Math.min(100, Number(r.percentile) || 0));
