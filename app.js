@@ -1068,13 +1068,8 @@
           <span class="text-xs font-bold text-slate-500">معامل التأثير / Cs</span>
         </div>
         <div class="flex-1 flex flex-col items-center justify-center">
-          <div class="flex items-baseline justify-center gap-1.5" dir="ltr">
-            <span class="text-2xl sm:text-3xl font-black text-primary-900 font-mono">${escapeHtml(primaryCsVal)}</span>
-            ${primaryCsYear ? `<span class="text-xs font-bold text-slate-400 font-mono">(${escapeHtml(primaryCsYear)})</span>` : ""}
-          </div>
-          <div class="text-[11px] font-semibold text-slate-600 mt-1.5 font-mono">
-            ${sc.citeScoreTracker ? `Cs Tracker ${escapeHtml(sc.citeScoreTrackerYear)}` : "لا يوجد Cs Tracker نشط"}
-          </div>
+          <div class="text-2xl sm:text-3xl font-black text-primary-900 font-mono" dir="ltr">${escapeHtml(primaryCsVal)}</div>
+          ${primaryCsYear ? `<div class="text-xs font-semibold text-slate-600 mt-1.5 font-mono">(${escapeHtml(primaryCsYear)})</div>` : ""}
         </div>
       </div>
 
