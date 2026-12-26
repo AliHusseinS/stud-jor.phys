@@ -1267,25 +1267,40 @@
         section.classList.remove("hidden");
         qCard.classList.add("hidden");
         grid.innerHTML = `
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center justify-center text-center">
-            <div class="text-xs font-bold text-slate-500 mb-1.5">مجلات نشطة في سكوباس (عينة)</div>
-            <div class="text-2xl sm:text-3xl font-black text-primary-900 font-mono">${ps.activeCount}</div>
-            <div class="text-[11px] text-slate-500 mt-1">من أصل ${ps.sampleCount} مجلة في العينة</div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
+            <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">مجلات نشطة في سكوباس</div>
+            <div class="flex-1 flex flex-col items-center justify-center">
+              <div class="text-sm sm:text-base font-bold text-slate-700 font-mono">${ps.activeCount}</div>
+              <div class="text-[11px] font-semibold text-slate-500 mt-1">من أصل ${ps.sampleCount} مجلة</div>
+            </div>
           </div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center justify-center text-center">
-            <div class="text-xs font-bold text-slate-500 mb-1.5">مجلات الربع الأول (Q1)</div>
-            <div class="text-2xl sm:text-3xl font-black text-primary-800 font-mono">${ps.quartiles.Q1}</div>
-            <div class="text-[11px] text-slate-500 mt-1">ضمن العينة المفحوصة</div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
+            <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">مجلات الربع الأول (Q1)</div>
+            <div class="flex-1 flex items-center justify-center py-1">
+              <span class="text-sm sm:text-base font-bold text-slate-700 font-mono">${ps.quartiles.Q1}</span>
+            </div>
           </div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center justify-center text-center">
-            <div class="text-xs font-bold text-slate-500 mb-1.5">الربع الثاني والثالث (Q2 / Q3)</div>
-            <div class="text-2xl sm:text-3xl font-black text-primary-700 font-mono">${ps.quartiles.Q2} / ${ps.quartiles.Q3}</div>
-            <div class="text-[11px] text-slate-500 mt-1">Q2: ${ps.quartiles.Q2} • Q3: ${ps.quartiles.Q3}</div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
+            <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">الربع الثاني والثالث</div>
+            <div class="flex-1 w-full flex flex-col items-center justify-center">
+              <div class="grid grid-cols-2 gap-2 w-full">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
+                  <div class="text-[10px] font-bold text-slate-500">Q2</div>
+                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${ps.quartiles.Q2}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
+                  <div class="text-[10px] font-bold text-slate-500">Q3</div>
+                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${ps.quartiles.Q3}</div>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center justify-center text-center">
-            <div class="text-xs font-bold text-slate-500 mb-1.5">متوقفة التغطية (عينة)</div>
-            <div class="text-2xl sm:text-3xl font-black text-slate-800 font-mono">${ps.discontinuedCount}</div>
-            <div class="text-[11px] text-slate-500 mt-1">تغطية متوقفة في سكوباس</div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
+            <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">متوقفة التغطية</div>
+            <div class="flex-1 flex flex-col items-center justify-center">
+              <div class="text-sm sm:text-base font-bold text-slate-700 font-mono">${ps.discontinuedCount}</div>
+              <div class="text-[11px] font-semibold text-slate-500 mt-1">تغطية متوقفة في سكوباس</div>
+            </div>
           </div>
         `;
         return;
@@ -1959,7 +1974,7 @@
     }
 
     const heading = res.mode === "publisher"
-      ? `عينة من المجلات المفهرسة لدار النشر "${res.query}" في سكوباس (${showList.length} مجلة)`
+      ? `المجلات المفهرسة لدار النشر "${res.query}" في سكوباس (${showList.length} مجلة)`
       : `نتائج مطابقة أخرى في سكوباس (${showList.length} مجلة — اضغط على أي مجلة لفحصها بالتفصيل)`;
 
     card.classList.remove("hidden");
