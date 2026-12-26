@@ -83,10 +83,10 @@
 
   function getQuartileStyle(q) {
     const upper = String(q || "").toUpperCase();
-    if (upper === "Q1") return { cls: "q-badge-q1", labelAr: "الربع الأول (أعلى 25%)", chipCls: "bg-emerald-100 text-emerald-800 border-emerald-300", barCls: "bg-emerald-600" };
-    if (upper === "Q2") return { cls: "q-badge-q2", labelAr: "الربع الثاني (50% – 74%)", chipCls: "bg-sky-100 text-sky-800 border-sky-300", barCls: "bg-sky-600" };
-    if (upper === "Q3") return { cls: "q-badge-q3", labelAr: "الربع الثالث (25% – 49%)", chipCls: "bg-amber-100 text-amber-900 border-amber-300", barCls: "bg-amber-500" };
-    if (upper === "Q4") return { cls: "q-badge-q4", labelAr: "الربع الرابع (أقل من 25%)", chipCls: "bg-orange-100 text-orange-900 border-orange-300", barCls: "bg-orange-500" };
+    if (upper === "Q1") return { cls: "q-badge-q1", labelAr: "الربع الأول (أعلى 25%)", chipCls: "bg-primary-900 text-white border-primary-900", barCls: "bg-primary-900" };
+    if (upper === "Q2") return { cls: "q-badge-q2", labelAr: "الربع الثاني (50% – 74%)", chipCls: "bg-primary-100 text-primary-900 border-primary-200", barCls: "bg-primary-700" };
+    if (upper === "Q3") return { cls: "q-badge-q3", labelAr: "الربع الثالث (25% – 49%)", chipCls: "bg-primary-50 text-primary-800 border-primary-200", barCls: "bg-primary-500" };
+    if (upper === "Q4") return { cls: "q-badge-q4", labelAr: "الربع الرابع (أقل من 25%)", chipCls: "bg-slate-100 text-slate-700 border-slate-300", barCls: "bg-slate-500" };
     return { cls: "q-badge-none", labelAr: "غير محدد الربع", chipCls: "bg-slate-100 text-slate-600 border-slate-300", barCls: "bg-slate-400" };
   }
 
@@ -212,14 +212,14 @@
 
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
-          const curIdx = items.findIndex(el => el.classList.contains("bg-emerald-100"));
+          const curIdx = items.findIndex(el => el.classList.contains("bg-primary-100"));
           const nextIdx = e.key === "ArrowDown"
             ? (curIdx + 1) % items.length
             : (curIdx <= 0 ? items.length - 1 : curIdx - 1);
-          items.forEach((el, idx) => el.classList.toggle("bg-emerald-100", idx === nextIdx));
+          items.forEach((el, idx) => el.classList.toggle("bg-primary-100", idx === nextIdx));
           items[nextIdx].scrollIntoView({ block: "nearest" });
         } else if (e.key === "Enter") {
-          const active = items.find(el => el.classList.contains("bg-emerald-100"));
+          const active = items.find(el => el.classList.contains("bg-primary-100"));
           if (active) {
             e.preventDefault();
             selectIasjJournalById(active.getAttribute("data-pick-iasj-id"), true);
@@ -501,12 +501,12 @@
     if (countEl) countEl.textContent = `${matches.length} اقتراح`;
     list.innerHTML = matches.map(j => `
       <button type="button" data-pick-iasj-id="${escapeHtml(j.id)}"
-              class="w-full text-right px-4 py-2.5 hover:bg-emerald-50/80 transition flex items-start justify-between gap-3 cursor-pointer">
+              class="w-full text-right px-4 py-2.5 hover:bg-primary-50/80 transition flex items-start justify-between gap-3 cursor-pointer">
         <div class="min-w-0 flex-1">
           <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words">${escapeHtml(j.ar)}</div>
           <div class="text-[11px] text-slate-500 leading-snug break-words mt-0.5" dir="ltr">${escapeHtml(j.en)}</div>
         </div>
-        <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold font-mono mt-0.5">
+        <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 text-[10px] font-bold font-mono mt-0.5">
           #${escapeHtml(j.id)}
         </span>
       </button>
@@ -904,27 +904,27 @@
   function renderVerdictBanner(res, verdict) {
     const card = document.getElementById("verdict-banner-card");
     const palettes = {
-      success: "bg-gradient-to-l from-emerald-50 via-white to-emerald-50/70 border-emerald-400 text-emerald-950",
-      teal: "bg-gradient-to-l from-teal-50 via-white to-sky-50/70 border-teal-400 text-teal-950",
-      danger: "bg-gradient-to-l from-rose-50 via-white to-red-50/80 border-rose-500 text-rose-950",
-      warning: "bg-gradient-to-l from-amber-50 via-white to-orange-50/70 border-amber-400 text-amber-950",
-      info: "bg-gradient-to-l from-sky-50 via-white to-slate-50 border-sky-400 text-slate-900",
+      success: "bg-gradient-to-l from-primary-50 via-white to-primary-50/60 border-primary-700 text-primary-900",
+      teal: "bg-gradient-to-l from-primary-50 via-white to-primary-50/60 border-primary-700 text-primary-900",
+      danger: "bg-gradient-to-l from-slate-100 via-white to-primary-50/40 border-primary-900 text-slate-900",
+      warning: "bg-gradient-to-l from-slate-100 via-white to-primary-50/40 border-primary-900 text-slate-900",
+      info: "bg-gradient-to-l from-slate-50 via-white to-primary-50/30 border-slate-300 text-slate-900",
       neutral: "bg-gradient-to-l from-slate-50 via-white to-slate-100/70 border-slate-300 text-slate-900"
     };
     const iconBgs = {
-      success: "bg-emerald-600 text-white shadow-emerald-600/30",
-      teal: "bg-teal-600 text-white shadow-teal-600/30",
-      danger: "bg-rose-600 text-white shadow-rose-600/30",
-      warning: "bg-amber-500 text-white shadow-amber-500/30",
-      info: "bg-sky-600 text-white shadow-sky-600/30",
-      neutral: "bg-slate-600 text-white shadow-slate-600/20"
+      success: "bg-primary-800 text-white shadow-primary-900/25",
+      teal: "bg-primary-800 text-white shadow-primary-900/25",
+      danger: "bg-primary-900 text-white shadow-primary-900/30",
+      warning: "bg-primary-900 text-white shadow-primary-900/30",
+      info: "bg-slate-700 text-white shadow-slate-700/20",
+      neutral: "bg-slate-700 text-white shadow-slate-700/20"
     };
     const badgeBgs = {
-      success: "bg-emerald-600 text-white",
-      teal: "bg-teal-700 text-white",
-      danger: "bg-rose-600 text-white",
-      warning: "bg-amber-600 text-white",
-      info: "bg-sky-700 text-white",
+      success: "bg-primary-800 text-white",
+      teal: "bg-primary-800 text-white",
+      danger: "bg-slate-900 text-white",
+      warning: "bg-slate-900 text-white",
+      info: "bg-slate-700 text-white",
       neutral: "bg-slate-700 text-white"
     };
 
@@ -961,7 +961,7 @@
 
         <div class="flex shrink-0">
           <button type="button" data-action="print-card" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary-900 hover:bg-primary-800 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95 cursor-pointer">
-            <i class="fa-solid fa-print text-sky-300"></i>
+            <i class="fa-solid fa-print text-primary-200"></i>
             <span>طباعة</span>
           </button>
         </div>
@@ -986,22 +986,22 @@
         grid.innerHTML = `
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
             <div class="text-xs font-bold text-slate-500 mb-1">مجلات نشطة في سكوباس (عينة)</div>
-            <div class="text-2xl sm:text-3xl font-black text-emerald-700 font-mono">${ps.activeCount}</div>
+            <div class="text-2xl sm:text-3xl font-black text-primary-900 font-mono">${ps.activeCount}</div>
             <div class="text-[11px] text-slate-500 mt-1">من أصل ${ps.sampleCount} مجلة في العينة</div>
           </div>
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
             <div class="text-xs font-bold text-slate-500 mb-1">مجلات الربع الأول (Q1)</div>
-            <div class="text-2xl sm:text-3xl font-black text-emerald-600 font-mono">${ps.quartiles.Q1}</div>
+            <div class="text-2xl sm:text-3xl font-black text-primary-800 font-mono">${ps.quartiles.Q1}</div>
             <div class="text-[11px] text-slate-500 mt-1">ضمن العينة المفحوصة</div>
           </div>
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
             <div class="text-xs font-bold text-slate-500 mb-1">الربع الثاني والثالث (Q2 / Q3)</div>
-            <div class="text-2xl sm:text-3xl font-black text-sky-700 font-mono">${ps.quartiles.Q2} / ${ps.quartiles.Q3}</div>
+            <div class="text-2xl sm:text-3xl font-black text-primary-700 font-mono">${ps.quartiles.Q2} / ${ps.quartiles.Q3}</div>
             <div class="text-[11px] text-slate-500 mt-1">Q2: ${ps.quartiles.Q2} • Q3: ${ps.quartiles.Q3}</div>
           </div>
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
             <div class="text-xs font-bold text-slate-500 mb-1">متوقفة التغطية (عينة)</div>
-            <div class="text-2xl sm:text-3xl font-black ${ps.discontinuedCount > 0 ? "text-amber-600" : "text-slate-700"} font-mono">${ps.discontinuedCount}</div>
+            <div class="text-2xl sm:text-3xl font-black text-slate-800 font-mono">${ps.discontinuedCount}</div>
             <div class="text-[11px] text-slate-500 mt-1">تغطية متوقفة في سكوباس</div>
           </div>
         `;
@@ -1040,10 +1040,10 @@
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2 mb-2">
           <span class="text-xs font-bold text-slate-500">تغطية سكوباس (Coverage)</span>
-          <i class="fa-solid ${sc.isCovered ? "fa-circle-check text-emerald-600" : "fa-ban text-rose-600"}"></i>
+          <i class="fa-solid ${sc.isCovered ? "fa-circle-check text-primary-700" : "fa-ban text-slate-700"}"></i>
         </div>
         <div>
-          <div class="text-sm sm:text-base font-black ${sc.isCovered ? "text-emerald-700" : "text-rose-700"}">
+          <div class="text-sm sm:text-base font-black ${sc.isCovered ? "text-primary-900" : "text-slate-900"}">
             ${sc.isCovered ? "تغطية مستمرة (Active)" : "تغطية متوقفة (Discontinued)"}
           </div>
           <div class="text-xs font-semibold text-slate-600 mt-1">${escapeHtml(sc.coverageYearsAr)}</div>
@@ -1054,7 +1054,7 @@
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2 mb-2">
           <span class="text-xs font-bold text-slate-500">CiteScore الرسمي</span>
-          <i class="fa-solid fa-chart-simple text-sky-600"></i>
+          <i class="fa-solid fa-chart-simple text-primary-700"></i>
         </div>
         <div>
           <div class="flex items-baseline gap-2">
@@ -1062,7 +1062,7 @@
             ${sc.citeScoreYear ? `<span class="text-xs font-bold text-slate-400 font-mono">(${escapeHtml(sc.citeScoreYear)})</span>` : ""}
           </div>
           <div class="text-[11px] text-slate-600 mt-1 font-mono">
-            ${sc.citeScoreTracker ? `Tracker ${escapeHtml(sc.citeScoreTrackerYear)}: <strong class="text-emerald-700">${escapeHtml(sc.citeScoreTracker)}</strong>` : "لا يوجد Tracker نشط"}
+            ${sc.citeScoreTracker ? `Tracker ${escapeHtml(sc.citeScoreTrackerYear)}: <strong class="text-primary-800">${escapeHtml(sc.citeScoreTracker)}</strong>` : "لا يوجد Tracker نشط"}
           </div>
         </div>
       </div>
@@ -1071,7 +1071,7 @@
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2 mb-2">
           <span class="text-xs font-bold text-slate-500">مؤشرات SJR &amp; SNIP</span>
-          <i class="fa-solid fa-arrow-trend-up text-amber-600"></i>
+          <i class="fa-solid fa-arrow-trend-up text-primary-700"></i>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
@@ -1143,7 +1143,7 @@
 
     card.innerHTML = `
       <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-        <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 flex items-center justify-center">
+        <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center">
           <i class="fa-solid fa-id-card"></i>
         </div>
         <div>
@@ -1160,10 +1160,10 @@
         <div class="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1">
           <dt class="font-bold text-slate-500 shrink-0">دار النشر / الجهة المصدرة:</dt>
           <dd class="font-bold sm:text-left break-words flex items-center sm:justify-end gap-2 flex-wrap">
-            <span class="${pubIsPred ? "text-rose-700" : "text-slate-800"}">${escapeHtml(publisher)}</span>
+            <span class="${pubIsPred ? "text-slate-900" : "text-slate-800"}">${escapeHtml(publisher)}</span>
             ${publisher !== "غير متوفر" ? (pubIsPred
-              ? `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-extrabold">دار نشر غير معتمدة</span>`
-              : `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold">سليمة من القوائم المفترسة</span>`
+              ? `<span class="px-2 py-0.5 rounded-md bg-slate-900 text-white border border-slate-900 text-[10px] font-extrabold">دار نشر غير معتمدة</span>`
+              : `<span class="px-2 py-0.5 rounded-md bg-primary-50 text-primary-800 border border-primary-200 text-[10px] font-bold">سليمة من القوائم المفترسة</span>`
             ) : ""}
           </dd>
         </div>
@@ -1195,16 +1195,16 @@
       <div class="pt-3 border-t border-slate-100">
         <div class="text-[11px] font-bold text-slate-500 mb-2">روابط التحقق المباشرة في المواقع الرسمية:</div>
         <div class="flex flex-wrap gap-2">
-          <a href="${escapeHtml(sanitizeUrl(scopusUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition">
+          <a href="${escapeHtml(sanitizeUrl(scopusUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100 text-primary-900 border border-primary-200 text-xs font-bold transition">
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Scopus الرسمي
           </a>
-          <a href="${escapeHtml(sanitizeUrl(scimagoUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold transition">
+          <a href="${escapeHtml(sanitizeUrl(scimagoUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100 text-primary-900 border border-primary-200 text-xs font-bold transition">
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> ScimagoJR
           </a>
-          <a href="${escapeHtml(sanitizeUrl(clarivateUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs font-bold transition">
+          <a href="${escapeHtml(sanitizeUrl(clarivateUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100 text-primary-900 border border-primary-200 text-xs font-bold transition">
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Clarivate MJL
           </a>
-          <a href="${escapeHtml(sanitizeUrl(ministryUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold transition">
+          <a href="${escapeHtml(sanitizeUrl(ministryUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-50 hover:bg-primary-100 text-primary-900 border border-primary-200 text-xs font-bold transition">
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> بوابة الرصانة الوزارية
           </a>
         </div>
@@ -1233,14 +1233,14 @@
       const matchedThis = matchesSource(hitJ, src) || matchesSource(hitP, src);
       const safeUrl = sanitizeUrl(src.url);
       return `
-        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${matchedThis ? "bg-rose-50 border-rose-300" : "bg-slate-50/70 border-slate-200/80"}">
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${matchedThis ? "bg-slate-100 border-primary-900" : "bg-slate-50/70 border-slate-200/80"}">
           <div class="flex items-center gap-2 min-w-0">
-            <i class="fa-solid ${matchedThis ? "fa-circle-xmark text-rose-600" : "fa-circle-check text-emerald-600"} text-sm shrink-0"></i>
-            <span class="text-xs font-bold ${matchedThis ? "text-rose-900" : "text-slate-700"} truncate">${escapeHtml(src.name)}</span>
+            <i class="fa-solid ${matchedThis ? "fa-circle-xmark text-primary-900" : "fa-circle-check text-primary-700"} text-sm shrink-0"></i>
+            <span class="text-xs font-bold ${matchedThis ? "text-slate-900" : "text-slate-700"} truncate">${escapeHtml(src.name)}</span>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${matchedThis ? "bg-rose-600 text-white" : "bg-emerald-100 text-emerald-800"}">
-              ${matchedThis ? "مطابقة سلبية!" : "سليمة"}
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${matchedThis ? "bg-primary-900 text-white" : "bg-primary-50 text-primary-800 border border-primary-200"}">
+              ${matchedThis ? "غير معتمدة" : "سليمة"}
             </span>
             ${safeUrl ? `
               <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" title="فتح المصدر الرسمي" class="text-slate-400 hover:text-primary-700 transition">
@@ -1255,21 +1255,21 @@
     card.innerHTML = `
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl ${anyHit ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-emerald-50 text-emerald-700 border-emerald-200"} border flex items-center justify-center">
-            <i class="fa-solid ${anyHit ? "fa-skull-crossbones" : "fa-shield-check"}"></i>
+          <div class="w-9 h-9 rounded-xl ${anyHit ? "bg-primary-900 text-white border-primary-900" : "bg-primary-50 text-primary-800 border-primary-200"} border flex items-center justify-center">
+            <i class="fa-solid ${anyHit ? "fa-triangle-exclamation" : "fa-shield-check"}"></i>
           </div>
           <div>
             <h3 class="text-sm sm:text-base font-extrabold text-slate-900">فحص القوائم المفترسة والمرفوضة (6 مصادر)</h3>
             <p class="text-[11px] text-slate-500">تدقيق تلقائي لاسم المجلة ودار النشر مع التحديث السحابي</p>
           </div>
         </div>
-        <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${anyHit ? "bg-rose-100 text-rose-800 border border-rose-300" : "bg-emerald-100 text-emerald-800 border border-emerald-300"}">
-          ${anyHit ? "رُصد تحذير" : "خالية 100%"}
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${anyHit ? "bg-primary-900 text-white border border-primary-900" : "bg-primary-50 text-primary-800 border border-primary-200"}">
+          ${anyHit ? "غير معتمدة" : "سليمة 100%"}
         </span>
       </div>
 
       ${anyHit ? `
-        <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-xs text-rose-900 space-y-1.5">
+        <div class="p-3.5 rounded-2xl bg-slate-100 border border-slate-300 text-xs text-slate-900 space-y-1.5">
           ${hitJ?.isPredatory ? `<div><strong>• تطابق اسم المجلة:</strong> ${escapeHtml(hitJ.name)} — <em>${escapeHtml(hitJ.sourceName)}</em></div>` : ""}
           ${hitP?.isPredatory ? `<div><strong>• تطابق دار النشر:</strong> ${escapeHtml(hitP.name)} — <em>${escapeHtml(hitP.sourceName)}</em></div>` : ""}
         </div>
@@ -1295,7 +1295,7 @@
       ? live.indexedIn.map(item => {
           const href = sanitizeUrl(item.url);
           if (href) {
-            return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-bold transition">${escapeHtml(item.name)}</a>`;
+            return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-primary-50 hover:bg-primary-100 text-primary-900 border border-primary-200 text-[11px] font-bold transition">${escapeHtml(item.name)}</a>`;
           }
           return `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold">${escapeHtml(item.name)}</span>`;
         }).join("")
@@ -1303,26 +1303,26 @@
 
     card.classList.remove("hidden");
     card.innerHTML = `
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 mb-4 border-b border-emerald-100">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 mb-4 border-b border-primary-100">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-xl shadow-md shadow-emerald-600/20 shrink-0">
+          <div class="w-11 h-11 rounded-2xl bg-primary-800 text-white flex items-center justify-center text-xl shadow-md shadow-primary-900/20 shrink-0">
             <i class="fa-solid fa-landmark"></i>
           </div>
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h3 class="text-sm sm:text-base font-extrabold text-emerald-950">بطاقة المجلة العراقية المعتمدة (IASJ)</h3>
-              <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-extrabold font-mono">IASJ #${escapeHtml(j.id)}</span>
+              <h3 class="text-sm sm:text-base font-extrabold text-primary-900">بطاقة المجلة العراقية المعتمدة (IASJ)</h3>
+              <span class="px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-800 border border-primary-200 text-[11px] font-extrabold font-mono">IASJ #${escapeHtml(j.id)}</span>
             </div>
-            <p class="text-xs text-emerald-700 mt-0.5">بوابة المجلات العلمية الأكاديمية العراقية — وزارة التعليم العالي والبحث العلمي</p>
+            <p class="text-xs text-slate-600 mt-0.5">بوابة المجلات العلمية الأكاديمية العراقية — وزارة التعليم العالي والبحث العلمي</p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <a href="${escapeHtml(directUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow transition">
+          <a href="${escapeHtml(directUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-800 hover:bg-primary-900 text-white text-xs font-bold shadow transition">
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
             <span>فتح الصفحة الرسمية في IASJ</span>
           </a>
           ${websiteUrl ? `
-            <a href="${escapeHtml(websiteUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold transition">
+            <a href="${escapeHtml(websiteUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-primary-50 text-primary-800 border border-primary-200 text-xs font-bold transition">
               <i class="fa-solid fa-globe text-[10px]"></i>
               <span>موقع المجلة الرسمي</span>
             </a>
@@ -1331,8 +1331,8 @@
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        <div class="p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200/80">
-          <span class="block text-[11px] text-emerald-700 font-bold mb-1">الاسم الرسمي بالعربية</span>
+        <div class="p-3 rounded-2xl bg-primary-50/70 border border-primary-200/80">
+          <span class="block text-[11px] text-primary-800 font-bold mb-1">الاسم الرسمي بالعربية</span>
           <span class="font-extrabold text-slate-900 leading-snug block">${escapeHtml(j.ar)}</span>
         </div>
         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
@@ -1348,12 +1348,12 @@
         </div>
         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
           <span class="block text-[11px] text-slate-500 font-bold mb-1">الأعداد المنشورة في IASJ</span>
-          <span class="text-lg font-black text-emerald-700 font-mono">${live?.issuesCount !== null && live?.issuesCount !== undefined ? escapeHtml(formatNumber(live.issuesCount)) : "متاح عبر البوابة"}</span>
+          <span class="text-lg font-black text-primary-900 font-mono">${live?.issuesCount !== null && live?.issuesCount !== undefined ? escapeHtml(formatNumber(live.issuesCount)) : "متاح عبر البوابة"}</span>
         </div>
       </div>
 
       ${indexedHtml ? `
-        <div class="mt-4 pt-3 border-t border-emerald-100 flex flex-wrap items-center gap-2">
+        <div class="mt-4 pt-3 border-t border-primary-100 flex flex-wrap items-center gap-2">
           <span class="text-xs font-bold text-slate-600">فهرسة المجلة المعلنة في IASJ:</span>
           ${indexedHtml}
         </div>
@@ -1412,12 +1412,12 @@
               const qs = getQuartileStyle(m.bestQuartile);
               const bestIssn = m.issn || m.eIssn || "";
               return `
-                <tr class="hover:bg-sky-50/50 transition">
+                <tr class="hover:bg-primary-50/50 transition">
                   <td class="py-3 px-3.5 font-bold text-slate-900" dir="ltr">${escapeHtml(m.title)}</td>
                   <td class="py-3 px-3 text-slate-600" dir="ltr">${escapeHtml(m.publisher || "—")}</td>
                   <td class="py-3 px-3 text-center font-mono text-primary-800" dir="ltr">${escapeHtml(bestIssn || "—")}</td>
                   <td class="py-3 px-3 text-center">
-                    <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${m.isCovered ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">
+                    <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${m.isCovered ? "bg-primary-50 text-primary-800 border border-primary-200" : "bg-slate-900 text-white"}">
                       ${m.isCovered ? "مستمرة" : "متوقفة"}
                     </span>
                   </td>
@@ -1721,11 +1721,11 @@
     }
 
     const colorMap = {
-      success: "bg-emerald-100 text-emerald-800 border-emerald-200",
-      teal: "bg-teal-100 text-teal-800 border-teal-200",
-      danger: "bg-rose-100 text-rose-800 border-rose-200",
-      warning: "bg-amber-100 text-amber-800 border-amber-200",
-      info: "bg-sky-100 text-sky-800 border-sky-200",
+      success: "bg-primary-50 text-primary-800 border-primary-200",
+      teal: "bg-primary-50 text-primary-800 border-primary-200",
+      danger: "bg-slate-900 text-white border-slate-900",
+      warning: "bg-slate-900 text-white border-slate-900",
+      info: "bg-slate-100 text-slate-700 border-slate-200",
       neutral: "bg-slate-100 text-slate-700 border-slate-200"
     };
 
