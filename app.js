@@ -1507,7 +1507,7 @@
     const typeLabel = sc
       ? translateAggregationType(sc.aggregationType)
       : (res.iasjMatch ? "مجلة محلية" : (hasResolvedInfo ? translateAggregationType(ext?.type) : "غير متوفر"));
-    const oaLabel = sc ? (sc.openAccess ? "نعم (Open Access)" : "اشتراك / هجين") : "غير محدد";
+    const oaLabel = sc ? (sc.openAccess ? "نعم (Open Access)" : "Subscription & Open Access") : "غير محدد";
 
     card.innerHTML = `
       <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
@@ -1546,7 +1546,7 @@
         ${sc ? `
           <div class="py-2.5 flex justify-between gap-2">
             <dt class="font-bold text-slate-500">هل المجلة <span dir="ltr">Open Access</span> ؟</dt>
-            <dd class="font-semibold text-slate-800">${escapeHtml(oaLabel)}</dd>
+            <dd class="font-semibold text-slate-800" dir="${sc.openAccess ? "rtl" : "ltr"}">${escapeHtml(oaLabel)}</dd>
           </div>
           <div class="py-2.5 flex justify-between gap-2">
             <dt class="font-bold text-slate-500" dir="ltr">Source ID</dt>
