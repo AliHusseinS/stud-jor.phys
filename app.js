@@ -1268,38 +1268,45 @@
         qCard.classList.add("hidden");
         grid.innerHTML = `
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-            <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">مجلات نشطة في سكوباس</div>
-            <div class="flex-1 flex flex-col items-center justify-center">
-              <div class="text-sm sm:text-base font-bold text-slate-700 font-mono">${ps.activeCount}</div>
-              <div class="text-[11px] font-semibold text-slate-500 mt-1">من أصل ${ps.sampleCount} مجلة</div>
-            </div>
-          </div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-            <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">مجلات الربع الأول (Q1)</div>
+            <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3 leading-snug">عدد المجلات ضمن دار النشر</div>
             <div class="flex-1 flex items-center justify-center py-1">
-              <span class="text-sm sm:text-base font-bold text-slate-700 font-mono">${ps.quartiles.Q1}</span>
+              <span class="text-sm sm:text-base font-bold text-slate-700 font-mono">${ps.sampleCount}</span>
             </div>
           </div>
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-            <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">الربع الثاني والثالث</div>
+            <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3 leading-snug">عدد المجلات ضمن دار النشر من الربع الأول</div>
+            <div class="flex-1 flex items-center justify-center py-1">
+              <span class="text-sm sm:text-base font-bold text-slate-700 font-mono">${ps.quartiles.Q1 || 0}</span>
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
+            <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3 leading-snug">عدد المجلات ضمن دار النشر من الربع الثاني والثالث والرابع</div>
             <div class="flex-1 w-full flex flex-col items-center justify-center">
-              <div class="grid grid-cols-2 gap-2 w-full">
+              <div class="grid grid-cols-3 gap-1.5 w-full">
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
                   <div class="text-[10px] font-bold text-slate-500">Q2</div>
-                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${ps.quartiles.Q2}</div>
+                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${ps.quartiles.Q2 || 0}</div>
                 </div>
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
                   <div class="text-[10px] font-bold text-slate-500">Q3</div>
-                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${ps.quartiles.Q3}</div>
+                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${ps.quartiles.Q3 || 0}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
+                  <div class="text-[10px] font-bold text-slate-500">Q4</div>
+                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${ps.quartiles.Q4 || 0}</div>
                 </div>
               </div>
             </div>
           </div>
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
-            <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">متوقفة التغطية</div>
+            <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3 leading-snug">تغطية سكوباس</div>
             <div class="flex-1 flex flex-col items-center justify-center">
-              <div class="text-sm sm:text-base font-bold text-slate-700 font-mono">${ps.discontinuedCount}</div>
-              <div class="text-[11px] font-semibold text-slate-500 mt-1">تغطية متوقفة في سكوباس</div>
+              <div class="text-xs sm:text-sm font-bold text-slate-700">
+                ${ps.activeCount > 0 ? "ضمن تصنيف سكوباس" : "تغطية متوقفة"}
+              </div>
+              <div class="text-[11px] font-semibold text-slate-500 mt-1">
+                ${ps.discontinuedCount > 0 ? `متوقفة التغطية: ${ps.discontinuedCount}` : "تغطية مستمرة"}
+              </div>
             </div>
           </div>
         `;
@@ -1415,11 +1422,82 @@
     }
   }
 
+  function isLocalIraqiPublisher(name, res) {
+    if (res?.iasjMatch) return true;
+    const raw = String(name || "").trim();
+    if (!raw) return false;
+    const lower = raw.toLowerCase();
+    if (/\b(iraq|iraqi|baghdad|kufa|basrah|basra|mosul|mustansiriyah|babylon|qadisiyah|anbar|tikrit|karbala|kerbala|diyala|wasit|wassit|misan|muthanna|thi-?qar|kirkuk|duhok|erbil|salahaddin|sulaimani|najaf|nahrain)\b/i.test(lower)) {
+      return true;
+    }
+    if (/(العراق|العراقية|بغداد|الكوفة|البصرة|الموصل|المستنصرية|بابل|القادسية|الانبار|الأنبار|تكريت|كربلاء|ديالى|واسط|ميسان|المثنى|ذي قار|كركوك|دهوك|أربيل|اربيل|صلاح الدين|السليمانية|النجف|النهرين|وزارة التعليم العالي)/.test(raw)) {
+      return true;
+    }
+    if (typeof IASJ_MASTER_JOURNALS !== "undefined" && Array.isArray(IASJ_MASTER_JOURNALS)) {
+      const norm = typeof normalizeArabicText === "function" ? normalizeArabicText : (s => String(s || "").trim().toLowerCase());
+      const qn = norm(raw);
+      if (qn.length >= 4) {
+        return IASJ_MASTER_JOURNALS.some(j => {
+          const arParts = String(j.ar || "").split(" - ");
+          const enParts = String(j.en || "").split(" - ");
+          const arInst = arParts.length > 1 ? norm(arParts[arParts.length - 1]) : "";
+          const enInst = enParts.length > 1 ? norm(enParts[enParts.length - 1]) : "";
+          return (arInst && arInst === qn) || (enInst && enInst === qn);
+        });
+      }
+    }
+    return false;
+  }
+
   function renderBiblioDetailsCard(res) {
     const card = document.getElementById("biblio-details-card");
     const sc = res.primary;
     const ext = res.externalMeta;
     const iasjD = res.iasjDetails;
+    const isPublisherMode = res.mode === "publisher";
+    const pubIsPred = Boolean(res.predatoryPublisher?.isPredatory);
+
+    if (isPublisherMode) {
+      const pubName = res.matches?.[0]?.publisher || res.publisherSummary?.query || res.query || "غير متوفر";
+      const pubTypeLabel = isLocalIraqiPublisher(pubName, res) ? "محلي" : "عالمي";
+      const ps = res.publisherSummary;
+
+      card.innerHTML = `
+        <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+          <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center">
+            <i class="fa-solid fa-id-card"></i>
+          </div>
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">معلومات تفصيلية</h3>
+        </div>
+
+        <dl class="divide-y divide-slate-100 text-xs sm:text-sm">
+          <div class="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1">
+            <dt class="font-bold text-slate-500 shrink-0">دار النشر :</dt>
+            <dd class="font-extrabold sm:text-left break-words flex items-center sm:justify-end gap-2 flex-wrap">
+              <span class="text-slate-900">${escapeHtml(pubName)}</span>
+              ${pubIsPred
+                ? `<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white border border-rose-600 text-[10px] font-extrabold">دار نشر غير معتمد</span>`
+                : ""}
+            </dd>
+          </div>
+          <div class="py-2.5 flex justify-between gap-2">
+            <dt class="font-bold text-slate-500">تصنيف دار النشر :</dt>
+            <dd class="font-semibold text-slate-800">${escapeHtml(pubTypeLabel)}</dd>
+          </div>
+          ${ps ? `
+            <div class="py-2.5 flex justify-between gap-2">
+              <dt class="font-bold text-slate-500">تغطية سكوباس :</dt>
+              <dd class="font-semibold text-slate-800">${ps.activeCount > 0 ? "ضمن تصنيف سكوباس" : "خارج تصنيف سكوباس"}</dd>
+            </div>
+            <div class="py-2.5 flex justify-between gap-2">
+              <dt class="font-bold text-slate-500">عدد المجلات ضمن دار النشر :</dt>
+              <dd class="font-mono font-bold text-primary-800">${escapeHtml(ps.sampleCount)}</dd>
+            </div>
+          ` : ""}
+        </dl>
+      `;
+      return;
+    }
 
     const title = sc?.title || iasjD?.title || ext?.title || res.iasjMatch?.journal?.ar || res.query;
     const publisher = sc?.publisher || ext?.publisher || iasjD?.institution || "غير متوفر";
@@ -1430,7 +1508,6 @@
       ? translateAggregationType(sc.aggregationType)
       : (res.iasjMatch ? "مجلة محلية" : (hasResolvedInfo ? translateAggregationType(ext?.type) : "غير متوفر"));
     const oaLabel = sc ? (sc.openAccess ? "نعم (Open Access)" : "اشتراك / هجين") : "غير محدد";
-    const pubIsPred = Boolean(res.predatoryPublisher?.isPredatory);
 
     card.innerHTML = `
       <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
@@ -1509,6 +1586,23 @@
     const hitJ = res.predatoryJournal;
     const hitP = res.predatoryPublisher;
     const anyHit = Boolean(hitJ?.isPredatory || hitP?.isPredatory);
+    const isPublisherMode = res.mode === "publisher";
+
+    const cardTitle = isPublisherMode ? "هل دار النشر معتمد؟" : "هل المجلة معتمدة؟";
+    const step1Msg = isPublisherMode ? "يتم التحقق الآن من دار النشر..." : "يتم التحقق الآن من المجلة...";
+    const step2Msg = isPublisherMode
+      ? "فحص دار النشر ضمن دور النشر المفترسة والمزيفة والتجارية..."
+      : "فحص المجلة ضمن المجلات المفترسة والمزيفة والتجارية...";
+    const ringFinalSub = isPublisherMode
+      ? (anyHit ? "دار نشر غير معتمد" : "دار نشر معتمد")
+      : (anyHit ? "" : "المجلة معتمدة");
+    const stageFinalClean = isPublisherMode ? "اكتمل الفحص — دار النشر معتمد" : "اكتمل الفحص — المجلة معتمدة";
+    const stageFinalFlagged = isPublisherMode ? "دار نشر غير معتمد !" : "مجلة غير معتمدة !";
+    const badgeFlaggedLabel = isPublisherMode ? "غير معتمد" : "غير معتمدة";
+    const badgeCleanLabel = isPublisherMode ? "سليم 100%" : "سليمة 100%";
+    const reasonPrefix = isPublisherMode
+      ? "دار النشر غير معتمد وذلك بسبب ظهوره في قاعدة بيانات:"
+      : "المجلة غير معتمدة وذلك بسبب ظهورها في قاعدة بيانات:";
 
     const hitCategories = new Set([
       detectPredatoryDbCategory(hitJ),
@@ -1541,7 +1635,7 @@
             <i class="fa-solid fa-shield-halved"></i>
           </div>
           <div>
-            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">هل المجلة معتمدة؟</h3>
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(cardTitle)}</h3>
           </div>
         </div>
         <span id="pred-audit-badge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-primary-50 text-primary-800 border border-primary-200 inline-flex items-center gap-1.5 transition-all duration-300 shrink-0">
@@ -1591,7 +1685,7 @@
         <div class="w-full space-y-2.5">
           <div id="pred-stage-box" class="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-center gap-2 text-center transition-all duration-300">
             <i id="pred-stage-dot" class="fa-solid fa-circle-notch fa-spin text-primary-700 text-xs shrink-0"></i>
-            <span id="pred-stage-text" class="text-xs sm:text-sm font-bold text-slate-800 audit-step-enter">يتم التحقق الآن من المجلة...</span>
+            <span id="pred-stage-text" class="text-xs sm:text-sm font-bold text-slate-800 audit-step-enter">${escapeHtml(step1Msg)}</span>
           </div>
 
           <!-- شريط التقدم -->
@@ -1665,8 +1759,8 @@
     };
 
     const steps = [
-      { delay: 60, pct: 16, sub: "بدء التحقق", msg: "يتم التحقق الآن من المجلة..." },
-      { delay: 540, pct: 36, sub: "فحص شامل", msg: "فحص المجلة ضمن المجلات المفترسة والمزيفة والتجارية..." },
+      { delay: 60, pct: 16, sub: "بدء التحقق", msg: step1Msg },
+      { delay: 540, pct: 36, sub: "فحص شامل", msg: step2Msg },
       {
         delay: 1080,
         pct: 58,
@@ -1697,8 +1791,8 @@
       {
         delay: 2660,
         pct: 100,
-        sub: anyHit ? "" : "المجلة معتمدة",
-        msg: anyHit ? "مجلة غير معتمدة !" : "اكتمل الفحص — المجلة معتمدة",
+        sub: ringFinalSub,
+        msg: anyHit ? stageFinalFlagged : stageFinalClean,
         onEnter: () => {
           setPillState("predatory", hitCategories.has("predatory") ? "flagged" : "clean");
 
@@ -1731,27 +1825,32 @@
             if (iconEl) iconEl.className = "fa-solid fa-triangle-exclamation text-base";
             if (pctEl) pctEl.className = "text-2xl sm:text-3xl font-black text-rose-700 font-mono leading-none";
             if (subEl) {
-              subEl.textContent = "";
-              subEl.classList.add("hidden");
+              if (ringFinalSub) {
+                subEl.textContent = ringFinalSub;
+                subEl.className = "text-[11px] font-black text-rose-700 mt-1.5 leading-tight";
+              } else {
+                subEl.textContent = "";
+                subEl.classList.add("hidden");
+              }
             }
             if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-rose-500 to-rose-700";
             if (headerIcon) headerIcon.className = "w-9 h-9 rounded-xl bg-rose-600 text-white border border-rose-600 flex items-center justify-center transition-colors duration-300";
             if (badge) {
               badge.className = "px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-600 text-white border border-rose-600 inline-flex items-center gap-1 shrink-0 audit-pop-in";
-              badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-[10px]"></i><span>غير معتمدة</span>`;
+              badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-[10px]"></i><span>${escapeHtml(badgeFlaggedLabel)}</span>`;
             }
             if (stageBox) stageBox.className = "px-3.5 py-3 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center gap-2 text-center";
             if (stageDot) stageDot.className = "fa-solid fa-circle-xmark text-rose-600 text-sm shrink-0";
             if (stageText) {
               stageText.className = "text-xs sm:text-sm font-extrabold text-rose-900 audit-step-enter";
-              stageText.textContent = "مجلة غير معتمدة !";
+              stageText.textContent = stageFinalFlagged;
             }
             if (finalDetails) {
               finalDetails.classList.remove("hidden");
               finalDetails.innerHTML = `
                 <div class="p-3.5 rounded-2xl bg-rose-50/80 border border-rose-200 text-xs text-rose-950 space-y-2 audit-step-enter">
                   <div class="font-bold leading-relaxed">
-                    المجلة غير معتمدة وذلك بسبب ظهورها في قاعدة بيانات:
+                    ${escapeHtml(reasonPrefix)}
                     <span class="font-black text-rose-700">${escapeHtml(dbNamesText || "القوائم المفترسة والمرفوضة")}</span>
                   </div>
                   ${hitJ?.isPredatory ? `<div class="text-[11px] text-rose-900">• <strong>المجلة المرصودة:</strong> ${escapeHtml(hitJ.name)}</div>` : ""}
@@ -1778,18 +1877,21 @@
             if (iconWrap) iconWrap.className = "w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mb-1.5 audit-pop-in";
             if (iconEl) iconEl.className = "fa-solid fa-circle-check text-lg";
             if (pctEl) pctEl.className = "text-2xl sm:text-3xl font-black text-emerald-700 font-mono leading-none";
-            if (subEl) subEl.className = "text-xs font-black text-emerald-700 mt-1.5 leading-tight";
+            if (subEl) {
+              subEl.textContent = ringFinalSub;
+              subEl.className = "text-xs font-black text-emerald-700 mt-1.5 leading-tight";
+            }
             if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-emerald-500 to-emerald-700";
             if (headerIcon) headerIcon.className = "w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center transition-colors duration-300";
             if (badge) {
               badge.className = "px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1 shrink-0 audit-pop-in";
-              badge.innerHTML = `<i class="fa-solid fa-circle-check text-[10px]"></i><span>سليمة 100%</span>`;
+              badge.innerHTML = `<i class="fa-solid fa-circle-check text-[10px]"></i><span>${escapeHtml(badgeCleanLabel)}</span>`;
             }
             if (stageBox) stageBox.className = "px-3.5 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center gap-2 text-center";
             if (stageDot) stageDot.className = "fa-solid fa-circle-check text-emerald-600 text-sm shrink-0";
             if (stageText) {
               stageText.className = "text-xs sm:text-sm font-extrabold text-emerald-900 audit-step-enter";
-              stageText.textContent = "اكتمل الفحص — المجلة معتمدة";
+              stageText.textContent = stageFinalClean;
             }
             if (finalDetails) {
               finalDetails.classList.remove("hidden");
@@ -2048,8 +2150,11 @@
     const sc = res.primary;
     const iasj = res.iasjMatch?.journal;
     const nowStr = new Date().toLocaleString("ar-IQ");
-    const title = sc?.title || iasj?.ar || res.externalMeta?.title || res.query;
-    const publisher = sc?.publisher || res.externalMeta?.publisher || res.iasjDetails?.institution || "غير متوفر";
+    const isPub = res.mode === "publisher";
+    const title = isPub ? "—" : (sc?.title || iasj?.ar || res.externalMeta?.title || res.query);
+    const publisher = isPub
+      ? (res.matches?.[0]?.publisher || res.publisherSummary?.query || res.query || "غير متوفر")
+      : (sc?.publisher || res.externalMeta?.publisher || res.iasjDetails?.institution || "غير متوفر");
     const printIssn = sc?.issn || res.iasjDetails?.printIssn || "—";
     const eIssn = sc?.eIssn || res.iasjDetails?.eIssn || "—";
 
