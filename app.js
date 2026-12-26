@@ -1890,14 +1890,6 @@
               stageText.className = "text-xs sm:text-sm font-extrabold text-emerald-900 audit-step-enter";
               stageText.textContent = stageFinalClean;
             }
-            if (finalDetails) {
-              finalDetails.classList.remove("hidden");
-              finalDetails.innerHTML = `
-                <div class="px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 text-center font-semibold audit-step-enter">
-                  لم يُرصد أي تطابق في قواعد بيانات وزارة التعليم العالي أو Beall's أو Predatory.
-                </div>
-              `;
-            }
           }
         }
       }
