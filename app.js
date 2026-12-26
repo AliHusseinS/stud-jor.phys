@@ -820,9 +820,9 @@
       if (hasIasj) {
         return {
           level: "success",
-          badge: `مجلة عراقية رصينة • Scopus ${sc.bestQuartile || "مفهرسة"} + IASJ`,
-          title: `مجلة عراقية رصينة ومعتمدة محلياً وعالمياً (${qLabel})`,
-          description: `المجلة معتمدة في بوابة المجلات العراقية (IASJ) ومفهرسة في مستوعب Scopus بتغطية مستمرة (${sc.coverageYearsAr})، وخالية تماماً من قوائم المجلات المفترسة والمرفوضة.`,
+          badge: "مجلة محلية ضمن تصنيف Scopus",
+          title: "",
+          description: "",
           icon: "fa-award"
         };
       }
