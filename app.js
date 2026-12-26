@@ -945,7 +945,7 @@
                 </span>
                 ${sc?.bestQuartile ? `
                   <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black font-mono ${qInfo.cls}">
-                    Scopus ${escapeHtml(sc.bestQuartile)} ${sc.bestPercentile !== null ? `(${escapeHtml(sc.bestPercentile)}%)` : ""}
+                    Scopus ${escapeHtml(sc.bestQuartile)}
                   </span>
                 ` : ""}
               </div>
