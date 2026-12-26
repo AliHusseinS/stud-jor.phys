@@ -1508,8 +1508,9 @@
       if (cleanName && !detectedDatabases.includes(cleanName)) {
         detectedDatabases.push(cleanName);
       }
+      const isPredatorySource = detectPredatoryDbCategory(hit) === "predatory";
       const safeUrl = sanitizeUrl(hit.sourceUrl);
-      if (safeUrl && !detectedLinks.some(l => l.url === safeUrl)) {
+      if (!isPredatorySource && safeUrl && !detectedLinks.some(l => l.url === safeUrl)) {
         detectedLinks.push({ label: cleanName || "المصدر الرسمي", url: safeUrl });
       }
     }
@@ -1525,8 +1526,7 @@
             <i class="fa-solid fa-shield-halved"></i>
           </div>
           <div>
-            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">فحص القوائم المفترسة والمرفوضة (6 مصادر)</h3>
-            <p class="text-[11px] text-slate-500">تدقيق تلقائي لاسم المجلة ودار النشر مع التحديث السحابي</p>
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">هل المجلة معتمدة؟</h3>
           </div>
         </div>
         <span id="pred-audit-badge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-primary-50 text-primary-800 border border-primary-200 inline-flex items-center gap-1.5 transition-all duration-300 shrink-0">
@@ -1591,7 +1591,7 @@
             <div class="grid grid-cols-3 gap-1.5 pt-1">
               <div id="pred-pill-mohesr" class="px-2 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-500 flex items-center justify-center gap-1 transition-all duration-300 text-center">
                 <i class="fa-regular fa-circle text-[9px] shrink-0"></i>
-                <span class="truncate">التعليم العالي</span>
+                <span class="truncate">وزارة التعليم العالي</span>
               </div>
               <div id="pred-pill-beall" class="px-2 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-500 flex items-center justify-center gap-1 transition-all duration-300 text-center">
                 <i class="fa-regular fa-circle text-[9px] shrink-0"></i>
@@ -1636,7 +1636,10 @@
       const clamped = Math.max(0, Math.min(100, pct));
       if (arc) arc.style.strokeDashoffset = (circumference * (1 - clamped / 100)).toFixed(2);
       if (pctEl) pctEl.textContent = `${clamped}%`;
-      if (subEl && ringSublabel) subEl.textContent = ringSublabel;
+      if (subEl && ringSublabel !== undefined) {
+        subEl.textContent = ringSublabel;
+        subEl.classList.toggle("hidden", !ringSublabel);
+      }
       if (bar) bar.style.width = `${clamped}%`;
       if (msgEl && stageMsg) {
         msgEl.classList.remove("audit-step-enter");
@@ -1652,7 +1655,7 @@
       {
         delay: 1080,
         pct: 58,
-        sub: "التعليم العالي",
+        sub: "وزارة التعليم العالي",
         msg: "يتم الفحص في قاعدة بيانات وزارة التعليم العالي...",
         onEnter: () => setPillState("mohesr", "scanning")
       },
@@ -1679,8 +1682,8 @@
       {
         delay: 2660,
         pct: 100,
-        sub: anyHit ? "غير معتمدة" : "المجلة معتمدة",
-        msg: anyHit ? "اكتمل الفحص — تم رصد تنبيه!" : "اكتمل الفحص — المجلة معتمدة",
+        sub: anyHit ? "" : "المجلة معتمدة",
+        msg: anyHit ? "مجلة غير معتمدة !" : "اكتمل الفحص — المجلة معتمدة",
         onEnter: () => {
           setPillState("predatory", hitCategories.has("predatory") ? "flagged" : "clean");
 
@@ -1712,7 +1715,10 @@
             if (iconWrap) iconWrap.className = "w-10 h-10 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mb-1.5 audit-pop-in";
             if (iconEl) iconEl.className = "fa-solid fa-triangle-exclamation text-base";
             if (pctEl) pctEl.className = "text-2xl sm:text-3xl font-black text-rose-700 font-mono leading-none";
-            if (subEl) subEl.className = "text-xs font-black text-rose-700 mt-1.5 leading-tight";
+            if (subEl) {
+              subEl.textContent = "";
+              subEl.classList.add("hidden");
+            }
             if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-rose-500 to-rose-700";
             if (headerIcon) headerIcon.className = "w-9 h-9 rounded-xl bg-rose-600 text-white border border-rose-600 flex items-center justify-center transition-colors duration-300";
             if (badge) {
@@ -1723,7 +1729,7 @@
             if (stageDot) stageDot.className = "fa-solid fa-circle-xmark text-rose-600 text-sm shrink-0";
             if (stageText) {
               stageText.className = "text-xs sm:text-sm font-extrabold text-rose-900 audit-step-enter";
-              stageText.textContent = "اكتمل الفحص — المجلة غير معتمدة";
+              stageText.textContent = "مجلة غير معتمدة !";
             }
             if (finalDetails) {
               finalDetails.classList.remove("hidden");
