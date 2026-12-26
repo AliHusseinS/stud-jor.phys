@@ -1300,12 +1300,9 @@
           </div>
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
             <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3 leading-snug">تغطية سكوباس</div>
-            <div class="flex-1 flex flex-col items-center justify-center">
+            <div class="flex-1 flex items-center justify-center py-1">
               <div class="text-xs sm:text-sm font-bold text-slate-700">
                 ${ps.activeCount > 0 ? "ضمن تصنيف سكوباس" : "تغطية متوقفة"}
-              </div>
-              <div class="text-[11px] font-semibold text-slate-500 mt-1">
-                ${ps.discontinuedCount > 0 ? `متوقفة التغطية: ${ps.discontinuedCount}` : "تغطية مستمرة"}
               </div>
             </div>
           </div>
