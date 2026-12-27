@@ -25,17 +25,14 @@
 </head>
 <body class="text-slate-800 antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen relative">
 
-  <!-- شعار خلفية الصفحة (علامة مائية خفيفة وكبيرة 80% في الوسط) -->
   <div class="no-print fixed inset-0 z-0 flex items-center justify-center pointer-events-none select-none overflow-hidden" aria-hidden="true">
     <img src="mohesr-watermark.png" alt="" class="w-[80vmin] h-[80vmin] max-w-[85vw] max-h-[80vh] object-contain opacity-[0.12]">
   </div>
 
-  <!-- ================= الشريط العلوي الرسمي (Header) ================= -->
   <header class="no-print bg-primary-900 border-b border-primary-800 text-white shadow-xl sticky top-0 z-40">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
       <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4 py-2.5 sm:py-0 sm:min-h-[5rem]">
 
-        <!-- الشعار والعنوان -->
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-white p-1 border-2 border-white/85 shadow-md flex items-center justify-center overflow-hidden shrink-0">
             <img src="logo.png" alt="شعار كلية التخطيط العمراني - جامعة الكوفة" class="w-full h-full object-contain">
@@ -45,7 +42,6 @@
           </div>
         </div>
 
-        <!-- أزرار الشريط العلوي -->
         <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
           <button type="button" data-action="reset-search" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition active:scale-95">
             <i class="fa-solid fa-house text-primary-200 text-xs"></i>
@@ -61,19 +57,12 @@
     </div>
   </header>
 
-  <!-- ================= المحتوى الرئيسي ================= -->
   <main class="no-print relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
 
-    <!-- 1. لوحة البحث والفحص الرئيسية -->
     <section class="glass-card relative z-30 rounded-3xl border border-slate-200/90 overflow-visible">
-
-      <!-- شريط علوي زخرفي فارغ من النصوص -->
       <div class="hero-gradient rounded-t-3xl h-2.5" aria-hidden="true"></div>
 
-      <!-- محتوى نموذج البحث الموحد -->
       <div class="p-5 sm:p-7 space-y-4">
-
-        <!-- نموذج البحث الذكي الموحد (يقبل اسم المجلة أو دار النشر أو رقم ISSN تلقائياً) -->
         <form id="journal-search-form" novalidate class="space-y-3">
           <div class="flex flex-col sm:flex-row items-stretch gap-3">
             <div class="relative flex-1" id="search-input-wrapper">
@@ -88,7 +77,6 @@
                 <i class="fa-solid fa-xmark"></i>
               </button>
 
-              <!-- قائمة الإكمال التلقائي لأقرب المجلات المقترحة (IASJ + العالمية) -->
               <div id="iasj-autocomplete-dropdown" class="hidden absolute right-0 left-0 top-[58px] z-50 bg-white border-2 border-primary-700 rounded-2xl shadow-2xl overflow-hidden">
                 <div class="px-4 py-2 bg-primary-50 border-b border-primary-200 flex items-center justify-between gap-2 text-[11px] font-bold text-primary-900">
                   <span>المجلات المقترحة</span>
@@ -105,13 +93,10 @@
               <span>بحث</span>
             </button>
           </div>
-
         </form>
-
       </div>
     </section>
 
-    <!-- 2. شاشة التحميل أثناء الفحص -->
     <section id="checking-loader-section" class="hidden glass-card rounded-3xl border border-slate-200 p-10 text-center space-y-4">
       <div class="w-16 h-16 rounded-2xl bg-primary-50 border border-primary-200 text-primary-700 flex items-center justify-center mx-auto text-3xl shadow-inner">
         <i class="fa-solid fa-circle-notch fa-spin"></i>
@@ -121,20 +106,15 @@
       </div>
     </section>
 
-    <!-- 3. مساحة الصفحة الافتراضية قبل أول فحص -->
     <section id="empty-welcome-section" class="min-h-[45vh]" aria-hidden="true"></section>
 
-    <!-- 4. لوحة عرض نتائج الفحص الشاملة -->
     <section id="results-dashboard" class="hidden relative z-10 space-y-5 animate-result">
 
-      <!-- بطاقة الحكم النهائي للرصانة -->
       <div id="verdict-banner-card" class="rounded-3xl border-2 p-5 sm:p-7 shadow-lg"></div>
 
-      <!-- شبكة المؤشرات الرئيسية (Scopus Metrics & Quartile) -->
       <div id="scopus-metrics-section" class="hidden space-y-5">
         <div id="scopus-metrics-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
 
-        <!-- جدول الأرباع التصنيفية حسب التخصصات الدقيقة في سكوباس -->
         <div id="subject-quartiles-card" class="hidden bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
             <div class="flex items-center gap-2.5">
@@ -163,28 +143,19 @@
         </div>
       </div>
 
-      <!-- شبكة التفاصيل الببليوغرافية + فحص IASJ + فحص القوائم المفترسة -->
       <div id="details-and-predatory-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-        <!-- البيانات التعريفية للمجلة والروابط الرسمية -->
         <div id="biblio-details-card" class="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"></div>
-
-        <!-- نتائج تدقيق القوائم السوداء والمفترسة (6 مصادر) -->
         <div id="predatory-audit-card" class="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"></div>
-
       </div>
 
-      <!-- بطاقة المجلة العراقية المعتمدة (IASJ) إن وُجدت -->
       <div id="iasj-result-card" class="hidden bg-white border-2 border-primary-200 rounded-3xl p-5 sm:p-6 shadow-sm"></div>
 
-      <!-- قائمة النتائج المطابقة الإضافية / مجلات دار النشر في سكوباس -->
       <div id="other-matches-card" class="hidden bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"></div>
 
     </section>
 
   </main>
 
-  <!-- ================= التذييل الرسمي ================= -->
   <footer class="no-print relative z-10 mt-10 bg-primary-900 text-slate-200 border-t border-primary-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
       <div class="flex items-center">
@@ -203,10 +174,8 @@
     </div>
   </footer>
 
-  <!-- ================= قالب طباعة بطاقة الفحص الرسمية (PDF / A4) ================= -->
   <div id="print-verification-card" class="print-only bg-white text-black p-6 text-right" dir="rtl"></div>
 
-  <!-- ================= نافذة سجل الفحوصات السابقة (Modal) ================= -->
   <div id="modal-history" data-backdrop-close="close-history" class="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-4 hidden">
     <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[85vh] flex flex-col">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3.5 mb-4">
@@ -232,7 +201,6 @@
     </div>
   </div>
 
-  <!-- ================= نافذة حول البوابة (About Modal) ================= -->
   <div id="modal-about" data-backdrop-close="close-about" class="no-print fixed inset-0 z-50 flex items-center justify-center p-4 ssc-modal-backdrop hidden">
     <div class="w-full max-w-md ssc-card relative">
       <button type="button" data-action="close-about" aria-label="إغلاق" class="absolute top-4 left-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center text-xs transition">
