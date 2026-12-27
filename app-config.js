@@ -1,4 +1,3 @@
-/* Global Theme & Public Gateway Config — Zero Secrets Stored Here */
 window.UOK_PORTAL_CONFIG = Object.freeze({
   apiBaseUrl: "https://uok-journal-checker-api.uok-physplan.workers.dev",
   requestHeaderName: "X-Requested-With",

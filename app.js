@@ -1,11 +1,3 @@
-/**
- * ============================================================================
- * بوابة فحص رصانة المجلات العلمية للباحثين وطلبة الدراسات العليا
- * جامعة الكوفة — كلية التخطيط العمراني
- * Frontend Application Controller (Hardened: Zero Inline JS, Strict XSS & URL Sanitization)
- * ============================================================================
- */
-
 (function () {
   "use strict";
 
@@ -21,11 +13,11 @@
   const STORAGE_CATALOG_KEY = "uok_student_predatory_cache_v1";
   const STORAGE_CATALOG_TS_KEY = "uok_student_predatory_cache_ts_v1";
   const MAX_HISTORY_ITEMS = 25;
-  const CATALOG_CACHE_MS = 12 * 60 * 60 * 1000; // 12 hours
+  const CATALOG_CACHE_MS = 12 * 60 * 60 * 1000;
 
   const state = {
-    mode: "auto", // auto | issn | publisher | iasj
-    selectedIasj: null, // { id, ar, en }
+    mode: "auto",
+    selectedIasj: null,
     lastResult: null,
     isLoading: false,
     autocompleteTimer: null,
@@ -37,10 +29,6 @@
     predatoryAnimSeq: 0,
     activeRequestSeq: 0
   };
-
-  /* ==========================================================================
-   * 1. Security Helpers (XSS Escaping & Safe URL Sanitization)
-   * ========================================================================== */
 
   function escapeHtml(val) {
     return String(val ?? "")
@@ -96,10 +84,6 @@
     return { cls: "q-badge-none", labelAr: "غير محدد الربع", chipCls: "bg-slate-100 text-slate-600 border-slate-300", barCls: "bg-slate-400" };
   }
 
-  /* ==========================================================================
-   * 2. Initialization & Event Binding (100% Delegated, Zero Inline JS)
-   * ========================================================================== */
-
   document.addEventListener("DOMContentLoaded", () => {
     loadCachedCatalog();
     updateDatasetStats();
@@ -109,7 +93,6 @@
   });
 
   function bindEvents() {
-    // Global action delegation
     document.addEventListener("click", (e) => {
       const actionEl = e.target.closest("[data-action]");
       if (actionEl) {
@@ -157,14 +140,12 @@
         return;
       }
 
-      // Modal backdrop close
       const backdropEl = e.target.closest("[data-backdrop-close]");
       if (backdropEl && e.target === backdropEl) {
         handleDelegatedAction(backdropEl.getAttribute("data-backdrop-close"), backdropEl);
         return;
       }
 
-      // Close IASJ autocomplete dropdown when clicking outside
       const wrap = document.getElementById("search-input-wrapper");
       if (wrap && !wrap.contains(e.target)) {
         cancelPendingRemoteSuggestions();
@@ -172,7 +153,6 @@
       }
     });
 
-    // Escape closes dropdowns & modals
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         cancelPendingRemoteSuggestions();
@@ -182,7 +162,6 @@
       }
     });
 
-    // Search Form Submit
     const form = document.getElementById("journal-search-form");
     if (form) {
       form.addEventListener("submit", (e) => {
@@ -191,7 +170,6 @@
       });
     }
 
-    // Main Input Typing (Live Smart Auto-Detect + Live IASJ Autocomplete)
     const queryInput = document.getElementById("journal-query-input");
     if (queryInput) {
       queryInput.addEventListener("input", () => {
@@ -200,7 +178,6 @@
         const clearBtn = document.getElementById("btn-clear-input");
         if (clearBtn) clearBtn.classList.toggle("hidden", !trimmed);
 
-        // Clear pinned IASJ selection if user edits text manually
         if (state.selectedIasj && trimmed !== state.selectedIasj.ar && trimmed !== state.selectedIasj.en) {
           clearIasjSelection(false);
         }
@@ -299,10 +276,6 @@
         break;
     }
   }
-
-  /* ==========================================================================
-   * 3. Unified Smart Detection, IASJ Autocomplete & Directory Drawer
-   * ========================================================================== */
 
   function updateSmartDetectHint(trimmed) {
     const badge = document.getElementById("smart-detect-badge");
@@ -424,7 +397,6 @@
     const qTokensAll = qNorm.split(" ").filter(t => t.length >= 2);
     const qTokensSig = qTokensAll.filter(t => !IASJ_GENERIC_STOPWORDS.has(t) && !IASJ_GENERIC_STOPWORDS.has(stripArabicPrefix(t)));
 
-    // For English queries with ONLY generic stopwords (e.g. "science", "journal of science"), wait for a distinctive word
     if (!hasArabic && qTokensSig.length === 0 && qTokensAll.length < 3) {
       return [];
     }
@@ -480,7 +452,6 @@
             score = Math.round(35 + allRatio * 20);
           }
         } else {
-          // Strict enough for English so international journals like "Nature Reviews Clinical Oncology" stay clean!
           if (allMatched === qTokensAll.length && sigMatched >= 1) {
             score = 68;
           } else if (qTokensSig.length >= 1 && sigMatched === qTokensSig.length && allRatio >= 0.6) {
@@ -490,7 +461,6 @@
           }
         }
 
-        // Arabic bigram similarity fallback for minor typos in multi-char Arabic phrases
         if (score === 0 && hasArabic && qNorm.length >= 5) {
           const dice = Math.max(diceSimilarity(qNorm, arTitle), diceSimilarity(qNorm, arFull) * 0.9);
           if (dice >= 0.52) {
@@ -599,7 +569,6 @@
       ? remoteSuggestionsOverride
       : (state.suggestCache.get(query.toLowerCase()) || []);
 
-    // Deduplicate remote suggestions against already-shown IASJ titles
     const norm = typeof normalizeArabicText === "function" ? normalizeArabicText : (s => String(s || "").trim().toLowerCase());
     const iasjNormSet = new Set();
     for (const j of iasjMatches) {
@@ -627,7 +596,6 @@
     if (spin) spin.classList.toggle("hidden", !showLoading);
     if (countEl) countEl.textContent = `${totalCount} اقتراح`;
 
-    // Show high-similarity global suggestions first (e.g., close title matches), then local IASJ journals
     const topRemote = remoteMatches.filter(r => (Number(r.score) || 0) >= 70);
     const restRemote = remoteMatches.filter(r => (Number(r.score) || 0) < 70);
 
@@ -739,10 +707,6 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  /* ==========================================================================
-   * 4. Core Verification Flow (Cloudflare Worker + IASJ + 6 Predatory Sources)
-   * ========================================================================== */
-
   async function executeVerification(opts = {}) {
     const input = document.getElementById("journal-query-input");
     const rawQuery = (input ? input.value : "").trim();
@@ -762,7 +726,6 @@
     cancelPendingRemoteSuggestions();
     hideIasjAutocomplete();
 
-    // Check if query strictly matches an Iraqi IASJ journal locally
     let localIasjMatch = null;
     if (state.selectedIasj) {
       localIasjMatch = {
@@ -790,7 +753,6 @@
       const apiData = await callWorkerApi(workerPayload);
       if (reqSeq !== state.activeRequestSeq) return;
 
-      // Cross-check resolved Scopus or OpenAlex/Crossref title strictly against IASJ if not already matched (e.g. ISSN search for an Iraqi journal)
       let liveIasjDetails = apiData?.iasjDetails || null;
       if (!localIasjMatch) {
         const resolvedTitle = apiData?.primary?.title || apiData?.externalMeta?.title || "";
@@ -804,7 +766,6 @@
                 if (reqSeq !== state.activeRequestSeq) return;
                 if (det?.details) detObj = det.details;
               } catch {
-                // Non-fatal: still evaluate local IASJ match
               }
             }
             const rPrint = normalizeIssnInput(apiData?.primary?.issn);
@@ -833,7 +794,6 @@
         }
       }
 
-      // Comprehensive Predatory Verification (Query + Resolved Journal Title + Resolved Publisher + IASJ English Title)
       const scopusPrimary = apiData?.primary || null;
       const extMeta = apiData?.externalMeta || null;
       const resolvedMode = apiData?.mode || "title";
@@ -934,7 +894,6 @@
       items.push(item);
     };
 
-    // 1. Close external matches (Crossref / OpenAlex / DOAJ) — e.g. Arabic/international journals with slightly different words
     for (const ext of (Array.isArray(externalSuggestions) ? externalSuggestions : [])) {
       if (!ext || !ext.title) continue;
       pushUnique({
@@ -947,7 +906,6 @@
       });
     }
 
-    // 2. Close Scopus matches (when English title wasn't an exact 100% match)
     for (const sc of (Array.isArray(scopusMatches) ? scopusMatches : [])) {
       if (!sc || !sc.title) continue;
       pushUnique({
@@ -961,7 +919,6 @@
       });
     }
 
-    // 3. Close local Iraqi IASJ journals (when query is not an ISSN)
     if (query && !normalizeIssnInput(query)) {
       const localIasj = searchIasjLocal(query, 5);
       for (const j of localIasj) {
@@ -1023,17 +980,12 @@
     }
   }
 
-  /* ==========================================================================
-   * 5. Verdict Engine & Results Dashboard Rendering
-   * ========================================================================== */
-
   function computeVerdict(res) {
     const isPredJ = Boolean(res.predatoryJournal?.isPredatory);
     const isPredP = Boolean(res.predatoryPublisher?.isPredatory);
     const sc = res.primary;
     const hasIasj = Boolean(res.iasjMatch);
 
-    // Priority 1: Predatory / Rejected list match — simple, clean alert without cluttered text
     if (isPredJ || isPredP) {
       return {
         level: "danger",
@@ -1044,7 +996,6 @@
       };
     }
 
-    // Priority 2: Publisher Mode
     if (res.mode === "publisher") {
       if (res.publisherSummary && res.publisherSummary.activeCount > 0) {
         return {
@@ -1064,7 +1015,6 @@
       };
     }
 
-    // Priority 3: Active in Scopus (and optionally also Iraqi IASJ)
     if (sc && sc.isCovered) {
       if (hasIasj) {
         return {
@@ -1084,7 +1034,6 @@
       };
     }
 
-    // Priority 4: Discontinued from Scopus
     if (sc && sc.isDiscontinued) {
       return {
         level: "warning",
@@ -1095,7 +1044,6 @@
       };
     }
 
-    // Priority 5: Official Local Iraqi Journal (IASJ)
     if (hasIasj) {
       return {
         level: "teal",
@@ -1106,7 +1054,6 @@
       };
     }
 
-    // Priority 6: Scopus API upstream unavailable (with external metadata)
     if (res.scopusAuthBlocked || res.upstreamUnavailable) {
       if (!res.externalMeta) {
         return {
@@ -1129,7 +1076,6 @@
       };
     }
 
-    // Priority 7: Not found in Scopus and not in IASJ
     if (!res.externalMeta) {
       const hasDidYouMean = Array.isArray(res.didYouMean) && res.didYouMean.length > 0;
       return {
@@ -1260,7 +1206,6 @@
 
     const sc = res.primary;
     if (!sc) {
-      // If publisher mode with summary stats, show publisher quartile summary!
       if (res.mode === "publisher" && res.publisherSummary && res.publisherSummary.sampleCount > 0) {
         const ps = res.publisherSummary;
         section.classList.remove("hidden");
@@ -1334,7 +1279,6 @@
     const primaryCsYear = sc.citeScoreTracker ? sc.citeScoreTrackerYear : sc.citeScoreYear;
 
     grid.innerHTML = `
-      <!-- 1. تقع ضمن الربع -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
         <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">تقع ضمن الربع :</div>
         <div class="flex-1 flex items-center justify-center py-1">
@@ -1344,7 +1288,6 @@
         </div>
       </div>
 
-      <!-- 2. تغطية سكوباس -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
         <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">تغطية سكوباس</div>
         <div class="flex-1 flex flex-col items-center justify-center">
@@ -1355,7 +1298,6 @@
         </div>
       </div>
 
-      <!-- 3. معامل التأثير / Cs -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
         <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">معامل التأثير / Cs</div>
         <div class="flex-1 flex flex-col items-center justify-center">
@@ -1364,7 +1306,6 @@
         </div>
       </div>
 
-      <!-- 4. SJR / SNIP -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
         <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">SJR / SNIP</div>
         <div class="flex-1 w-full flex flex-col items-center justify-center">
@@ -1383,7 +1324,6 @@
       </div>
     `;
 
-    // Subject Area Quartiles Breakdown Table
     if (Array.isArray(sc.subjectRankings) && sc.subjectRankings.length > 0) {
       qCard.classList.remove("hidden");
       if (qSub) qSub.textContent = "";
@@ -1630,7 +1570,6 @@
       </div>
 
       <div class="flex flex-col items-center justify-center py-2 space-y-4">
-        <!-- دائرة الفحص التفاعلية -->
         <div class="relative w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center">
           <div id="pred-halo" class="audit-halo-pulse absolute inset-2 rounded-full bg-primary-100/70 blur-md pointer-events-none"></div>
           <svg class="w-full h-full -rotate-90 relative z-10" viewBox="0 0 180 180" aria-hidden="true">
@@ -1640,11 +1579,8 @@
                 <stop offset="100%" stop-color="#082f49" />
               </linearGradient>
             </defs>
-            <!-- حلقة مسح دوارة خارجية -->
             <circle id="pred-orbit" cx="90" cy="90" r="84" fill="none" stroke="#bae6fd" stroke-width="2" stroke-dasharray="28 18 10 18" stroke-linecap="round" class="audit-orbit-ring" />
-            <!-- المسار الدائري الخلفي -->
             <circle cx="90" cy="90" r="${ringRadius}" fill="#ffffff" stroke="#e2e8f0" stroke-width="10" />
-            <!-- قوس التقدم الدائري -->
             <circle id="pred-ring-arc"
                     cx="90" cy="90" r="${ringRadius}"
                     fill="none"
@@ -1656,7 +1592,6 @@
                     class="audit-ring-arc" />
           </svg>
 
-          <!-- المعلومات داخل دائرة الفحص -->
           <div class="absolute inset-0 z-20 flex flex-col items-center justify-center text-center px-5">
             <div id="pred-ring-icon-wrap" class="hidden w-9 h-9 rounded-full bg-primary-50 text-primary-800 border border-primary-200 items-center justify-center mb-1.5 transition-all duration-300">
               <i id="pred-ring-icon" class="fa-solid fa-circle-check text-sm"></i>
@@ -1666,14 +1601,12 @@
           </div>
         </div>
 
-        <!-- نص المرحلة الحالية + شريط التحميل الاحترافي -->
         <div class="w-full space-y-2.5">
           <div id="pred-stage-box" class="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-center gap-2 text-center transition-all duration-300">
             <i id="pred-stage-dot" class="fa-solid fa-circle-notch fa-spin text-primary-700 text-xs shrink-0"></i>
             <span id="pred-stage-text" class="text-xs sm:text-sm font-bold text-slate-800 audit-step-enter">${escapeHtml(step1Msg)}</span>
           </div>
 
-          <!-- شريط التقدم -->
           <div class="space-y-1.5">
             <div class="w-full h-3 rounded-full bg-slate-100 border border-slate-200 overflow-hidden relative shadow-inner">
               <div id="pred-progress-fill" class="audit-progress-fill h-full rounded-full bg-gradient-to-l from-primary-600 via-primary-800 to-primary-900 relative overflow-hidden" style="width: 4%;">
@@ -1681,7 +1614,6 @@
               </div>
             </div>
 
-            <!-- مؤشرات القواعد الثلاث -->
             <div class="grid grid-cols-3 gap-1.5 pt-1">
               <div id="pred-pill-mohesr" class="px-2 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-500 flex items-center justify-center gap-1 transition-all duration-300 text-center">
                 <i class="fa-regular fa-circle text-[9px] shrink-0"></i>
@@ -1699,7 +1631,6 @@
           </div>
         </div>
 
-        <!-- تفاصيل النتيجة النهائية بعد اكتمال الفحص -->
         <div id="pred-final-details" class="hidden w-full"></div>
       </div>
     `;
@@ -1977,14 +1908,12 @@
     const list = Array.isArray(res.matches) ? res.matches : [];
     const didYouMean = Array.isArray(res.didYouMean) ? res.didYouMean : [];
 
-    // Hide similar-name table when a specific primary journal match is already identified
     if (res.mode !== "publisher" && (res.primary || res.iasjMatch || res.externalMeta)) {
       card.classList.add("hidden");
       card.innerHTML = "";
       return;
     }
 
-    // "Did you mean?" suggestions view when exact journal name was not found
     if (res.mode !== "publisher" && didYouMean.length > 0) {
       const heading = didYouMean.length === 1
         ? "هل تقصد هذه المجلة؟"
@@ -2112,10 +2041,6 @@
       </div>
     `;
   }
-
-  /* ==========================================================================
-   * 6. Printable Official Verification Card (PDF) & Copy Summary
-   * ========================================================================== */
 
   function buildPrintableVerificationCard(res, verdict) {
     const el = document.getElementById("print-verification-card");
@@ -2261,10 +2186,6 @@
     }
   }
 
-  /* ==========================================================================
-   * 7. Dynamic Predatory Catalog Sync (Proxied Securely via Cloudflare Worker)
-   * ========================================================================== */
-
   function loadCachedCatalog() {
     try {
       const raw = localStorage.getItem(STORAGE_CATALOG_KEY);
@@ -2275,7 +2196,6 @@
         }
       }
     } catch {
-      // Ignore storage errors
     }
   }
 
@@ -2298,7 +2218,6 @@
           localStorage.setItem(STORAGE_CATALOG_KEY, JSON.stringify(data.entries));
           localStorage.setItem(STORAGE_CATALOG_TS_KEY, String(Date.now()));
         } catch {
-          // LocalStorage quota exceeded — keep in memory
         }
         updateDatasetStats();
         if (!silent) {
@@ -2344,10 +2263,6 @@
     if (predEl) predEl.textContent = (basePred + extraPred).toLocaleString("en-US");
   }
 
-  /* ==========================================================================
-   * 8. Local Researcher History (Device-Only, Zero PII Sent to Server)
-   * ========================================================================== */
-
   function getHistory() {
     try {
       const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
@@ -2376,7 +2291,6 @@
       localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(existing.slice(0, MAX_HISTORY_ITEMS)));
       updateHistoryBadge();
     } catch {
-      // Ignore storage errors
     }
   }
 
