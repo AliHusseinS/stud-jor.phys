@@ -1,1226 +1,73 @@
-(function () {
-  "use strict";
-
-  const CFG = window.UOK_PORTAL_CONFIG || {
-    apiBaseUrl: "https://uok-journal-checker-api.uok-physplan.workers.dev",
-    requestHeaderName: "X-Requested-With",
-    requestHeaderValue: "UOK-Journal-Checker",
-    institutionAr: "جامعة الكوفة — كلية التخطيط العمراني",
-    portalTitleAr: "بوابة فحص رصانة المجلات العلمية"
-  };
-
-  const STORAGE_HISTORY_KEY = "uok_student_check_history_v1";
-  const STORAGE_CATALOG_KEY = "uok_student_predatory_cache_v1";
-  const STORAGE_CATALOG_TS_KEY = "uok_student_predatory_cache_ts_v1";
-  const MAX_HISTORY_ITEMS = 25;
-  const CATALOG_CACHE_MS = 12 * 60 * 60 * 1000;
-
-  const state = {
-    mode: "auto",
-    selectedIasj: null,
-    lastResult: null,
-    isLoading: false,
-    autocompleteTimer: null,
-    remoteSuggestTimer: null,
-    remoteSuggestController: null,
-    remoteSuggestSeq: 0,
-    suggestCache: new Map(),
-    predatoryAnimTimers: [],
-    predatoryAnimSeq: 0,
-    activeRequestSeq: 0
-  };
-
-  function escapeHtml(val) {
-    return String(val ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
-  function sanitizeUrl(url) {
-    const s = String(url || "").trim();
-    if (!s) return "";
-    try {
-      const parsed = new URL(s);
-      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-        return parsed.href;
-      }
-      return "";
-    } catch {
-      return "";
-    }
-  }
-
-  function normalizeIssnInput(raw) {
-    const cleaned = String(raw || "").toUpperCase().replace(/[^0-9X]/g, "");
-    if (!/^\d{7}[\dX]$/.test(cleaned)) return "";
-    return `${cleaned.slice(0, 4)}-${cleaned.slice(4)}`;
-  }
-
-  function formatNumber(val) {
-    if (val === null || val === undefined || val === "") return "—";
-    const num = Number(val);
-    if (!isNaN(num)) return num.toLocaleString("en-US");
-    return String(val);
-  }
-
-  function translateAggregationType(type) {
-    const t = String(type || "").toLowerCase();
-    if (t === "journal") return "مجلة عالمية";
-    if (t === "conferenceproceeding") return "وقائع مؤتمر علمي (Conference Proceeding)";
-    if (t === "bookseries") return "سلسلة كتب علمية (Book Series)";
-    if (t === "tradejournal") return "دورية مهنية (Trade Journal)";
-    return type ? String(type) : "مجلة عالمية";
-  }
-
-  function getQuartileStyle(q) {
-    const upper = String(q || "").toUpperCase();
-    if (upper === "Q1") return { cls: "q-badge-q1", labelAr: "الربع الأول (أعلى 25%)", chipCls: "bg-primary-900 text-white border-primary-900", barCls: "bg-primary-900" };
-    if (upper === "Q2") return { cls: "q-badge-q2", labelAr: "الربع الثاني (50% – 74%)", chipCls: "bg-primary-100 text-primary-900 border-primary-200", barCls: "bg-primary-700" };
-    if (upper === "Q3") return { cls: "q-badge-q3", labelAr: "الربع الثالث (25% – 49%)", chipCls: "bg-primary-50 text-primary-800 border-primary-200", barCls: "bg-primary-500" };
-    if (upper === "Q4") return { cls: "q-badge-q4", labelAr: "الربع الرابع (أقل من 25%)", chipCls: "bg-slate-100 text-slate-700 border-slate-300", barCls: "bg-slate-500" };
-    return { cls: "q-badge-none", labelAr: "غير محدد الربع", chipCls: "bg-slate-100 text-slate-600 border-slate-300", barCls: "bg-slate-400" };
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    loadCachedCatalog();
-    updateDatasetStats();
-    updateHistoryBadge();
-    bindEvents();
-    syncCatalogFromWorker(true);
-  });
-
-  function bindEvents() {
-    document.addEventListener("click", (e) => {
-      const actionEl = e.target.closest("[data-action]");
-      if (actionEl) {
-        const action = actionEl.getAttribute("data-action");
-        handleDelegatedAction(action, actionEl);
-        return;
-      }
-
-      const exampleEl = e.target.closest("[data-example]");
-      if (exampleEl) {
-        const q = exampleEl.getAttribute("data-example") || "";
-        runExampleQuery(q);
-        return;
-      }
-
-      const iasjPick = e.target.closest("[data-pick-iasj-id]");
-      if (iasjPick) {
-        const jid = iasjPick.getAttribute("data-pick-iasj-id");
-        selectIasjJournalById(jid, true);
-        return;
-      }
-
-      const suggestedPick = e.target.closest("[data-pick-suggested-title]");
-      if (suggestedPick) {
-        const title = suggestedPick.getAttribute("data-pick-suggested-title") || "";
-        const issn = suggestedPick.getAttribute("data-pick-suggested-issn") || "";
-        pickSuggestedJournal(title, issn);
-        return;
-      }
-
-      const matchPick = e.target.closest("[data-inspect-issn], [data-inspect-title]");
-      if (matchPick) {
-        const issn = matchPick.getAttribute("data-inspect-issn");
-        const title = matchPick.getAttribute("data-inspect-title");
-        clearIasjSelection();
-        setQueryInput(issn || title || "");
-        executeVerification();
-        return;
-      }
-
-      const historyPick = e.target.closest("[data-history-idx]");
-      if (historyPick) {
-        const idx = parseInt(historyPick.getAttribute("data-history-idx"), 10);
-        replayHistoryItem(idx);
-        return;
-      }
-
-      const backdropEl = e.target.closest("[data-backdrop-close]");
-      if (backdropEl && e.target === backdropEl) {
-        handleDelegatedAction(backdropEl.getAttribute("data-backdrop-close"), backdropEl);
-        return;
-      }
-
-      const wrap = document.getElementById("search-input-wrapper");
-      if (wrap && !wrap.contains(e.target)) {
-        cancelPendingRemoteSuggestions();
-        hideIasjAutocomplete();
-      }
-    });
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        cancelPendingRemoteSuggestions();
-        hideIasjAutocomplete();
-        toggleModal("modal-history", false);
-        toggleModal("modal-about", false);
-      }
-    });
-
-    const form = document.getElementById("journal-search-form");
-    if (form) {
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        executeVerification();
-      });
-    }
-
-    const queryInput = document.getElementById("journal-query-input");
-    if (queryInput) {
-      queryInput.addEventListener("input", () => {
-        const val = queryInput.value;
-        const trimmed = val.trim();
-        const clearBtn = document.getElementById("btn-clear-input");
-        if (clearBtn) clearBtn.classList.toggle("hidden", !trimmed);
-
-        if (state.selectedIasj && trimmed !== state.selectedIasj.ar && trimmed !== state.selectedIasj.en) {
-          clearIasjSelection(false);
-        }
-
-        updateSmartDetectHint(trimmed);
-
-        if (state.autocompleteTimer) clearTimeout(state.autocompleteTimer);
-        state.autocompleteTimer = setTimeout(() => {
-          renderIasjAutocomplete(trimmed);
-        }, 60);
-
-        scheduleRemoteSuggestions(trimmed);
-      });
-
-      queryInput.addEventListener("focus", () => {
-        const trimmed = queryInput.value.trim();
-        if (trimmed.length >= 2 && !state.selectedIasj) {
-          renderIasjAutocomplete(trimmed);
-          scheduleRemoteSuggestions(trimmed);
-        }
-      });
-
-      queryInput.addEventListener("keydown", (e) => {
-        const dropdown = document.getElementById("iasj-autocomplete-dropdown");
-        if (!dropdown || dropdown.classList.contains("hidden")) return;
-        const items = Array.from(dropdown.querySelectorAll("[data-pick-iasj-id], [data-pick-suggested-title]"));
-        if (items.length === 0) return;
-
-        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-          e.preventDefault();
-          const curIdx = items.findIndex(el => el.classList.contains("bg-primary-100"));
-          const nextIdx = e.key === "ArrowDown"
-            ? (curIdx + 1) % items.length
-            : (curIdx <= 0 ? items.length - 1 : curIdx - 1);
-          items.forEach((el, idx) => el.classList.toggle("bg-primary-100", idx === nextIdx));
-          items[nextIdx].scrollIntoView({ block: "nearest" });
-        } else if (e.key === "Enter") {
-          const active = items.find(el => el.classList.contains("bg-primary-100"));
-          if (active) {
-            e.preventDefault();
-            if (active.hasAttribute("data-pick-iasj-id")) {
-              selectIasjJournalById(active.getAttribute("data-pick-iasj-id"), true);
-            } else {
-              pickSuggestedJournal(
-                active.getAttribute("data-pick-suggested-title") || "",
-                active.getAttribute("data-pick-suggested-issn") || ""
-              );
-            }
-          }
-        }
-      });
-    }
-  }
-
-  function handleDelegatedAction(action) {
-    switch (action) {
-      case "reset-search":
-        resetToHome();
-        break;
-      case "clear-input":
-        cancelPendingRemoteSuggestions();
-        setQueryInput("");
-        clearIasjSelection();
-        updateSmartDetectHint("");
-        hideIasjAutocomplete();
-        break;
-      case "clear-iasj-selection":
-        clearIasjSelection();
-        break;
-      case "open-history":
-        renderHistoryModal();
-        toggleModal("modal-history", true);
-        break;
-      case "close-history":
-        toggleModal("modal-history", false);
-        break;
-      case "clear-history":
-        clearHistory();
-        break;
-      case "open-about":
-        toggleModal("modal-about", true);
-        break;
-      case "close-about":
-        toggleModal("modal-about", false);
-        break;
-      case "sync-catalog":
-        syncCatalogFromWorker(false);
-        break;
-      case "print-card":
-        printVerificationCard();
-        break;
-      case "copy-summary":
-        copyVerificationSummary();
-        break;
-      default:
-        break;
-    }
-  }
-
-  function updateSmartDetectHint(trimmed) {
-    const badge = document.getElementById("smart-detect-badge");
-    const badgeText = document.getElementById("smart-detect-text");
-    const icon = document.getElementById("search-input-icon");
-    if (!badge || !badgeText) return;
-
-    const detectedIssn = normalizeIssnInput(trimmed);
-    if (detectedIssn) {
-      badgeText.textContent = `تم التعرف تلقائياً على رقم معياري دولي ISSN: ${detectedIssn}`;
-      badge.classList.remove("hidden");
-      if (icon) icon.className = "fa-solid fa-barcode absolute right-4 top-1/2 -translate-y-1/2 text-primary-600 text-base pointer-events-none";
-    } else {
-      badge.classList.add("hidden");
-      badgeText.textContent = "";
-      if (icon) icon.className = "fa-solid fa-magnifying-glass absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none";
-    }
-  }
-
-  function setQueryInput(value) {
-    const input = document.getElementById("journal-query-input");
-    const clearBtn = document.getElementById("btn-clear-input");
-    if (input) input.value = value || "";
-    if (clearBtn) clearBtn.classList.toggle("hidden", !(value || "").trim());
-    updateSmartDetectHint((value || "").trim());
-  }
-
-  function findStrictIasjMatch(query) {
-    if (!query || typeof query !== "string") return null;
-    if (typeof IASJ_MASTER_JOURNALS === "undefined" || !Array.isArray(IASJ_MASTER_JOURNALS)) return null;
-    const norm = typeof normalizeArabicText === "function" ? normalizeArabicText : (s => String(s || "").trim().toLowerCase());
-    const qNorm = norm(query);
-    if (!qNorm || qNorm.length < 4) return null;
-
-    const exact = IASJ_MASTER_JOURNALS.find(j => {
-      const arFull = norm(j.ar);
-      const enFull = norm(j.en);
-      const arTitle = norm(String(j.ar || "").split("-")[0]);
-      const enTitle = norm(String(j.en || "").split("-")[0]);
-      return qNorm === arFull || qNorm === enFull || (arTitle.length >= 4 && qNorm === arTitle) || (enTitle.length >= 4 && qNorm === enTitle);
-    });
-
-    if (!exact) return null;
-    return {
-      journal: exact,
-      matchType: "exact",
-      directUrl: `https://iasj.mohesr.gov.iq/journals/journal/view/${encodeURIComponent(exact.id)}`
-    };
-  }
-
-  function stripArabicPrefix(token) {
-    let t = String(token || "");
-    if (t.length >= 5 && t.startsWith("ال")) t = t.slice(2);
-    else if (t.length >= 5 && t.startsWith("لل")) t = t.slice(2);
-    return t;
-  }
-
-  function isWithinOneEdit(a, b) {
-    if (a === b) return true;
-    const la = a.length;
-    const lb = b.length;
-    if (Math.abs(la - lb) > 1) return false;
-    if (la < 4 || lb < 4) return false;
-    let i = 0;
-    let j = 0;
-    let edits = 0;
-    while (i < la && j < lb) {
-      if (a[i] === b[j]) {
-        i++;
-        j++;
-      } else {
-        if (++edits > 1) return false;
-        if (la > lb) i++;
-        else if (lb > la) j++;
-        else { i++; j++; }
-      }
-    }
-    if (i < la || j < lb) edits++;
-    return edits <= 1;
-  }
-
-  function diceSimilarity(a, b) {
-    if (!a || !b || a.length < 3 || b.length < 3) return 0;
-    const bigramsA = new Map();
-    for (let i = 0; i < a.length - 1; i++) {
-      const bg = a.slice(i, i + 2);
-      bigramsA.set(bg, (bigramsA.get(bg) || 0) + 1);
-    }
-    let inter = 0;
-    for (let i = 0; i < b.length - 1; i++) {
-      const bg = b.slice(i, i + 2);
-      const cnt = bigramsA.get(bg) || 0;
-      if (cnt > 0) {
-        inter++;
-        bigramsA.set(bg, cnt - 1);
-      }
-    }
-    return (2 * inter) / ((a.length - 1) + (b.length - 1));
-  }
-
-  const IASJ_GENERIC_STOPWORDS = new Set([
-    "مجله", "جامعه", "كليه", "علوم", "للعلوم", "العلوم", "العلميه", "علميه", "دراسات", "بحوث", "ابحاث",
-    "العراقيه", "العراق", "دوريه", "في", "من", "على", "عن", "الي", "مع", "و",
-    "journal", "journals", "of", "the", "and", "for", "in", "on", "to", "international",
-    "science", "sciences", "scientific", "research", "researches", "studies", "review",
-    "reviews", "university", "college", "applied", "academic", "academy", "medical", "engineering"
-  ]);
-
-  function searchIasjLocal(query, limit) {
-    if (typeof IASJ_MASTER_JOURNALS === "undefined" || !Array.isArray(IASJ_MASTER_JOURNALS)) return [];
-    const qRaw = String(query || "").trim();
-    if (!qRaw || qRaw.length < 2) return [];
-
-    const norm = typeof normalizeArabicText === "function" ? normalizeArabicText : (s => String(s || "").trim().toLowerCase());
-    const qNorm = norm(qRaw);
-    if (!qNorm) return [];
-
-    const hasArabic = /[\u0600-\u06FF]/.test(qRaw);
-    const qTokensAll = qNorm.split(" ").filter(t => t.length >= 2);
-    const qTokensSig = qTokensAll.filter(t => !IASJ_GENERIC_STOPWORDS.has(t) && !IASJ_GENERIC_STOPWORDS.has(stripArabicPrefix(t)));
-
-    if (!hasArabic && qTokensSig.length === 0 && qTokensAll.length < 3) {
-      return [];
-    }
-
-    const scored = [];
-    for (const j of IASJ_MASTER_JOURNALS) {
-      const arFull = norm(j.ar);
-      const enFull = norm(j.en);
-      const arTitle = norm(String(j.ar || "").split("-")[0]);
-      const enTitle = norm(String(j.en || "").split("-")[0]);
-      let score = 0;
-
-      if (String(j.id) === qNorm) {
-        score = 100;
-      } else if (arFull === qNorm || enFull === qNorm || arTitle === qNorm || enTitle === qNorm) {
-        score = 98;
-      } else if (arTitle.startsWith(qNorm) || enTitle.startsWith(qNorm) || arFull.startsWith(qNorm) || enFull.startsWith(qNorm)) {
-        score = 88;
-      } else if ((hasArabic && qNorm.length >= 2 || (!hasArabic && qNorm.length >= 4)) && (arTitle.includes(qNorm) || enTitle.includes(qNorm) || arFull.includes(qNorm) || enFull.includes(qNorm))) {
-        score = (arTitle.includes(qNorm) || enTitle.includes(qNorm)) ? 78 : 70;
-      } else if (qTokensAll.length > 0) {
-        const jWords = (arFull + " " + enFull).split(" ").filter(Boolean);
-        const jStripped = jWords.map(stripArabicPrefix);
-
-        let allMatched = 0;
-        let sigMatched = 0;
-        for (const qt of qTokensAll) {
-          const qtS = stripArabicPrefix(qt);
-          const isSig = !IASJ_GENERIC_STOPWORDS.has(qt) && !IASJ_GENERIC_STOPWORDS.has(qtS);
-          let hit = false;
-          for (let k = 0; k < jWords.length; k++) {
-            const jw = jWords[k];
-            const jwS = jStripped[k];
-            if (jw === qt || jwS === qtS) { hit = true; break; }
-            if (qtS.length >= 3 && (jw.startsWith(qt) || jwS.startsWith(qtS))) { hit = true; break; }
-            if (qtS.length >= 4 && isWithinOneEdit(qtS, jwS)) { hit = true; break; }
-          }
-          if (hit) {
-            allMatched++;
-            if (isSig) sigMatched++;
-          }
-        }
-
-        const allRatio = allMatched / qTokensAll.length;
-        const sigRatio = qTokensSig.length > 0 ? (sigMatched / qTokensSig.length) : 0;
-
-        if (hasArabic) {
-          if (allMatched === qTokensAll.length) {
-            score = 68;
-          } else if (qTokensSig.length > 0 && sigMatched >= 1 && (sigRatio >= 0.5 || allRatio >= 0.5)) {
-            score = Math.round(42 + sigRatio * 22 + allRatio * 8);
-          } else if (qTokensSig.length === 0 && allRatio >= 0.65) {
-            score = Math.round(35 + allRatio * 20);
-          }
-        } else {
-          if (allMatched === qTokensAll.length && sigMatched >= 1) {
-            score = 68;
-          } else if (qTokensSig.length >= 1 && sigMatched === qTokensSig.length && allRatio >= 0.6) {
-            score = Math.round(48 + allRatio * 18);
-          } else if (qTokensAll.length === 1 && sigMatched === 1 && qNorm.length >= 4) {
-            score = 56;
-          }
-        }
-
-        if (score === 0 && hasArabic && qNorm.length >= 5) {
-          const dice = Math.max(diceSimilarity(qNorm, arTitle), diceSimilarity(qNorm, arFull) * 0.9);
-          if (dice >= 0.52) {
-            score = Math.round(dice * 65);
-          }
-        }
-      }
-
-      if (score >= 38) {
-        scored.push({ journal: j, score });
-      }
-    }
-
-    scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, limit || 8).map(x => x.journal);
-  }
-
-  function cancelPendingRemoteSuggestions() {
-    if (state.remoteSuggestTimer) {
-      clearTimeout(state.remoteSuggestTimer);
-      state.remoteSuggestTimer = null;
-    }
-    if (state.remoteSuggestController) {
-      try { state.remoteSuggestController.abort(); } catch {}
-      state.remoteSuggestController = null;
-    }
-    state.remoteSuggestSeq++;
-    const spin = document.getElementById("autocomplete-loading");
-    if (spin) spin.classList.add("hidden");
-  }
-
-  function scheduleRemoteSuggestions(query) {
-    cancelPendingRemoteSuggestions();
-    if (!query || query.length < 3 || normalizeIssnInput(query) || state.selectedIasj) {
-      return;
-    }
-
-    const cacheKey = query.toLowerCase();
-    if (state.suggestCache.has(cacheKey)) {
-      renderIasjAutocomplete(query, state.suggestCache.get(cacheKey), false);
-      return;
-    }
-
-    const seq = ++state.remoteSuggestSeq;
-    state.remoteSuggestTimer = setTimeout(async () => {
-      const input = document.getElementById("journal-query-input");
-      const current = (input ? input.value : "").trim();
-      if (current !== query || state.isLoading || state.selectedIasj) return;
-
-      renderIasjAutocomplete(query, null, true);
-
-      const controller = new AbortController();
-      state.remoteSuggestController = controller;
-      try {
-        const res = await callWorkerApi({ action: "suggest_journals", query }, controller.signal);
-        if (seq !== state.remoteSuggestSeq || state.isLoading) return;
-        const list = Array.isArray(res?.suggestions) ? res.suggestions : [];
-        if (state.suggestCache.size > 60) state.suggestCache.clear();
-        state.suggestCache.set(cacheKey, list);
-        const stillSame = ((document.getElementById("journal-query-input")?.value) || "").trim() === query;
-        if (stillSame && !state.selectedIasj) {
-          renderIasjAutocomplete(query, list, false);
-        }
-      } catch {
-        if (seq === state.remoteSuggestSeq) {
-          const stillSame = ((document.getElementById("journal-query-input")?.value) || "").trim() === query;
-          if (stillSame && !state.selectedIasj) {
-            renderIasjAutocomplete(query, [], false);
-          }
-        }
-      } finally {
-        if (seq === state.remoteSuggestSeq) {
-          const sp = document.getElementById("autocomplete-loading");
-          if (sp) sp.classList.add("hidden");
-          if (state.remoteSuggestController === controller) {
-            state.remoteSuggestController = null;
-          }
-        }
-      }
-    }, 200);
-  }
-
-  function pickSuggestedJournal(title, issn) {
-    clearIasjSelection();
-    stopPredatoryAuditAnimation();
-    cancelPendingRemoteSuggestions();
-    hideIasjAutocomplete();
-    setQueryInput(title || issn || "");
-    executeVerification({ preferredIssn: issn || "" });
-  }
-
-  function renderIasjAutocomplete(query, remoteSuggestionsOverride = null, showLoading = false) {
-    const dropdown = document.getElementById("iasj-autocomplete-dropdown");
-    const list = document.getElementById("iasj-autocomplete-list");
-    const countEl = document.getElementById("iasj-auto-count");
-    const spin = document.getElementById("autocomplete-loading");
-    if (!dropdown || !list) return;
-
-    if (!query || query.length < 2 || normalizeIssnInput(query)) {
-      hideIasjAutocomplete();
-      return;
-    }
-
-    const iasjMatches = searchIasjLocal(query, 6);
-    const cachedRemote = remoteSuggestionsOverride !== null
-      ? remoteSuggestionsOverride
-      : (state.suggestCache.get(query.toLowerCase()) || []);
-
-    const norm = typeof normalizeArabicText === "function" ? normalizeArabicText : (s => String(s || "").trim().toLowerCase());
-    const iasjNormSet = new Set();
-    for (const j of iasjMatches) {
-      iasjNormSet.add(norm(j.ar));
-      iasjNormSet.add(norm(String(j.ar || "").split("-")[0]));
-      iasjNormSet.add(norm(j.en));
-      iasjNormSet.add(norm(String(j.en || "").split("-")[0]));
-    }
-    const remoteMatches = (Array.isArray(cachedRemote) ? cachedRemote : [])
-      .filter(r => r && r.title && !iasjNormSet.has(norm(r.title)))
-      .slice(0, 5);
-
-    const totalCount = iasjMatches.length + remoteMatches.length;
-    if (totalCount === 0) {
-      if (showLoading) {
-        if (spin) spin.classList.remove("hidden");
-        list.innerHTML = `<div class="px-4 py-3 text-xs text-slate-500 text-center">جاري البحث عن المجلات المقترحة...</div>`;
-        dropdown.classList.remove("hidden");
-      } else {
-        hideIasjAutocomplete();
-      }
-      return;
-    }
-
-    if (spin) spin.classList.toggle("hidden", !showLoading);
-    if (countEl) countEl.textContent = `${totalCount} اقتراح`;
-
-    const topRemote = remoteMatches.filter(r => (Number(r.score) || 0) >= 70);
-    const restRemote = remoteMatches.filter(r => (Number(r.score) || 0) < 70);
-
-    const renderRemoteRow = (r) => {
-      const bestIssn = Array.isArray(r.issns) && r.issns[0] ? r.issns[0] : "";
-      const isArabicTitle = /[\u0600-\u06FF]/.test(r.title);
-      return `
+(function(){"use strict";const W=window.UOK_PORTAL_CONFIG||{apiBaseUrl:"https://uok-journal-checker-api.uok-physplan.workers.dev",requestHeaderName:"X-Requested-With",requestHeaderValue:"UOK-Journal-Checker",institutionAr:"جامعة الكوفة - كلية التخطيط العمراني",portalTitleAr:"بوابة فحص رصانة المجلات العلمية"},ie="uok_student_predatory_cache_v1",ne="uok_student_predatory_cache_ts_v1",ge=720*60*1e3,c={mode:"auto",selectedIasj:null,lastResult:null,isLoading:!1,autocompleteTimer:null,remoteSuggestTimer:null,remoteSuggestController:null,remoteSuggestSeq:0,suggestCache:new Map,predatoryAnimTimers:[],predatoryAnimSeq:0,activeRequestSeq:0};function l(e){return String(e??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}function V(e){const t=String(e||"").trim();if(!t)return"";try{const s=new URL(t);return s.protocol==="https:"||s.protocol==="http:"?s.href:""}catch{return""}}function T(e){const t=String(e||"").toUpperCase().replace(/[^0-9X]/g,"");return/^\d{7}[\dX]$/.test(t)?`${t.slice(0,4)}-${t.slice(4)}`:""}function G(e){if(e==null||e==="")return"-";const t=Number(e);return isNaN(t)?String(e):t.toLocaleString("en-US")}function ae(e){const t=String(e||"").toLowerCase();return t==="journal"?"مجلة عالمية":t==="conferenceproceeding"?"وقائع مؤتمر علمي (Conference Proceeding)":t==="bookseries"?"سلسلة كتب علمية (Book Series)":t==="tradejournal"?"دورية مهنية (Trade Journal)":e?String(e):"مجلة عالمية"}function Y(e){const t=String(e||"").toUpperCase();return t==="Q1"?{cls:"q-badge-q1",labelAr:"الربع الأول (أعلى 25%)",chipCls:"bg-primary-900 text-white border-primary-900",barCls:"bg-primary-900"}:t==="Q2"?{cls:"q-badge-q2",labelAr:"الربع الثاني (50% – 74%)",chipCls:"bg-primary-100 text-primary-900 border-primary-200",barCls:"bg-primary-700"}:t==="Q3"?{cls:"q-badge-q3",labelAr:"الربع الثالث (25% – 49%)",chipCls:"bg-primary-50 text-primary-800 border-primary-200",barCls:"bg-primary-500"}:t==="Q4"?{cls:"q-badge-q4",labelAr:"الربع الرابع (أقل من 25%)",chipCls:"bg-slate-100 text-slate-700 border-slate-300",barCls:"bg-slate-500"}:{cls:"q-badge-none",labelAr:"غير محدد الربع",chipCls:"bg-slate-100 text-slate-600 border-slate-300",barCls:"bg-slate-400"}}document.addEventListener("DOMContentLoaded",()=>{Me(),be(),Ne()});function be(){document.addEventListener("click",s=>{const i=s.target.closest("[data-action]");if(i){const d=i.getAttribute("data-action");le(d,i);return}const r=s.target.closest("[data-pick-iasj-id]");if(r){const d=r.getAttribute("data-pick-iasj-id");fe(d,!0);return}const n=s.target.closest("[data-pick-suggested-title]");if(n){const d=n.getAttribute("data-pick-suggested-title")||"",x=n.getAttribute("data-pick-suggested-issn")||"";ue(d,x);return}const o=s.target.closest("[data-inspect-issn], [data-inspect-title]");if(o){const d=o.getAttribute("data-inspect-issn"),x=o.getAttribute("data-inspect-title");U(),J(d||x||""),H();return}const a=s.target.closest("[data-backdrop-close]");if(a&&s.target===a){le(a.getAttribute("data-backdrop-close"),a);return}const p=document.getElementById("search-input-wrapper");p&&!p.contains(s.target)&&(R(),P())}),document.addEventListener("keydown",s=>{s.key==="Escape"&&(R(),P(),te("modal-about",!1))});const e=document.getElementById("journal-search-form");e&&e.addEventListener("submit",s=>{s.preventDefault(),H()});const t=document.getElementById("journal-query-input");t&&(t.addEventListener("input",()=>{const i=t.value.trim(),r=document.getElementById("btn-clear-input");r&&r.classList.toggle("hidden",!i),c.selectedIasj&&i!==c.selectedIasj.ar&&i!==c.selectedIasj.en&&U(),c.autocompleteTimer&&clearTimeout(c.autocompleteTimer),c.autocompleteTimer=setTimeout(()=>{_(i)},60),pe(i)}),t.addEventListener("focus",()=>{const s=t.value.trim();s.length>=2&&!c.selectedIasj&&(_(s),pe(s))}),t.addEventListener("keydown",s=>{const i=document.getElementById("iasj-autocomplete-dropdown");if(!i||i.classList.contains("hidden"))return;const r=Array.from(i.querySelectorAll("[data-pick-iasj-id], [data-pick-suggested-title]"));if(r.length!==0){if(s.key==="ArrowDown"||s.key==="ArrowUp"){s.preventDefault();const n=r.findIndex(a=>a.classList.contains("bg-primary-100")),o=s.key==="ArrowDown"?(n+1)%r.length:n<=0?r.length-1:n-1;r.forEach((a,p)=>a.classList.toggle("bg-primary-100",p===o)),r[o].scrollIntoView({block:"nearest"})}else if(s.key==="Enter"){const n=r.find(o=>o.classList.contains("bg-primary-100"));n&&(s.preventDefault(),n.hasAttribute("data-pick-iasj-id")?fe(n.getAttribute("data-pick-iasj-id"),!0):ue(n.getAttribute("data-pick-suggested-title")||"",n.getAttribute("data-pick-suggested-issn")||""))}}}))}function le(e){switch(e){case"reset-search":ye();break;case"clear-input":R(),J(""),U(),P();break;case"open-about":te("modal-about",!0);break;case"close-about":te("modal-about",!1);break;case"print-card":Be();break;default:break}}function J(e){const t=document.getElementById("journal-query-input"),s=document.getElementById("btn-clear-input");t&&(t.value=e||""),s&&s.classList.toggle("hidden",!(e||"").trim())}function oe(e){if(!e||typeof e!="string"||typeof IASJ_MASTER_JOURNALS>"u"||!Array.isArray(IASJ_MASTER_JOURNALS))return null;const t=typeof normalizeArabicText=="function"?normalizeArabicText:(r=>String(r||"").trim().toLowerCase()),s=t(e);if(!s||s.length<4)return null;const i=IASJ_MASTER_JOURNALS.find(r=>{const n=t(r.ar),o=t(r.en),a=t(String(r.ar||"").split("-")[0]),p=t(String(r.en||"").split("-")[0]);return s===n||s===o||a.length>=4&&s===a||p.length>=4&&s===p});return i?{journal:i,matchType:"exact",directUrl:`https://iasj.mohesr.gov.iq/journals/journal/view/${encodeURIComponent(i.id)}`}:null}function K(e){let t=String(e||"");return(t.length>=5&&t.startsWith("ال")||t.length>=5&&t.startsWith("لل"))&&(t=t.slice(2)),t}function he(e,t){if(e===t)return!0;const s=e.length,i=t.length;if(Math.abs(s-i)>1||s<4||i<4)return!1;let r=0,n=0,o=0;for(;r<s&&n<i;)if(e[r]===t[n])r++,n++;else{if(++o>1)return!1;s>i?r++:(i>s||r++,n++)}return(r<s||n<i)&&o++,o<=1}function de(e,t){if(!e||!t||e.length<3||t.length<3)return 0;const s=new Map;for(let r=0;r<e.length-1;r++){const n=e.slice(r,r+2);s.set(n,(s.get(n)||0)+1)}let i=0;for(let r=0;r<t.length-1;r++){const n=t.slice(r,r+2),o=s.get(n)||0;o>0&&(i++,s.set(n,o-1))}return 2*i/(e.length-1+(t.length-1))}const Q=new Set(["مجله","جامعه","كليه","علوم","للعلوم","العلوم","العلميه","علميه","دراسات","بحوث","ابحاث","العراقيه","العراق","دوريه","في","من","على","عن","الي","مع","و","journal","journals","of","the","and","for","in","on","to","international","science","sciences","scientific","research","researches","studies","review","reviews","university","college","applied","academic","academy","medical","engineering"]);function ce(e,t){if(typeof IASJ_MASTER_JOURNALS>"u"||!Array.isArray(IASJ_MASTER_JOURNALS))return[];const s=String(e||"").trim();if(!s||s.length<2)return[];const i=typeof normalizeArabicText=="function"?normalizeArabicText:(d=>String(d||"").trim().toLowerCase()),r=i(s);if(!r)return[];const n=/[\u0600-\u06FF]/.test(s),o=r.split(" ").filter(d=>d.length>=2),a=o.filter(d=>!Q.has(d)&&!Q.has(K(d)));if(!n&&a.length===0&&o.length<3)return[];const p=[];for(const d of IASJ_MASTER_JOURNALS){const x=i(d.ar),v=i(d.en),m=i(String(d.ar||"").split("-")[0]),w=i(String(d.en||"").split("-")[0]);let f=0;if(String(d.id)===r)f=100;else if(x===r||v===r||m===r||w===r)f=98;else if(m.startsWith(r)||w.startsWith(r)||x.startsWith(r)||v.startsWith(r))f=88;else if((n&&r.length>=2||!n&&r.length>=4)&&(m.includes(r)||w.includes(r)||x.includes(r)||v.includes(r)))f=m.includes(r)||w.includes(r)?78:70;else if(o.length>0){const S=(x+" "+v).split(" ").filter(Boolean),u=S.map(K);let C=0,k=0;for(const B of o){const M=K(B),h=!Q.has(B)&&!Q.has(M);let b=!1;for(let g=0;g<S.length;g++){const y=S[g],j=u[g];if(y===B||j===M){b=!0;break}if(M.length>=3&&(y.startsWith(B)||j.startsWith(M))){b=!0;break}if(M.length>=4&&he(M,j)){b=!0;break}}b&&(C++,h&&k++)}const A=C/o.length,E=a.length>0?k/a.length:0;if(n?C===o.length?f=68:a.length>0&&k>=1&&(E>=.5||A>=.5)?f=Math.round(42+E*22+A*8):a.length===0&&A>=.65&&(f=Math.round(35+A*20)):C===o.length&&k>=1?f=68:a.length>=1&&k===a.length&&A>=.6?f=Math.round(48+A*18):o.length===1&&k===1&&r.length>=4&&(f=56),f===0&&n&&r.length>=5){const B=Math.max(de(r,m),de(r,x)*.9);B>=.52&&(f=Math.round(B*65))}}f>=38&&p.push({journal:d,score:f})}return p.sort((d,x)=>x.score-d.score),p.slice(0,t||8).map(d=>d.journal)}function R(){if(c.remoteSuggestTimer&&(clearTimeout(c.remoteSuggestTimer),c.remoteSuggestTimer=null),c.remoteSuggestController){try{c.remoteSuggestController.abort()}catch{}c.remoteSuggestController=null}c.remoteSuggestSeq++;const e=document.getElementById("autocomplete-loading");e&&e.classList.add("hidden")}function pe(e){if(R(),!e||e.length<3||T(e)||c.selectedIasj)return;const t=e.toLowerCase();if(c.suggestCache.has(t)){_(e,c.suggestCache.get(t),!1);return}const s=++c.remoteSuggestSeq;c.remoteSuggestTimer=setTimeout(async()=>{const i=document.getElementById("journal-query-input");if((i?i.value:"").trim()!==e||c.isLoading||c.selectedIasj)return;_(e,null,!0);const n=new AbortController;c.remoteSuggestController=n;try{const o=await z({action:"suggest_journals",query:e},n.signal);if(s!==c.remoteSuggestSeq||c.isLoading)return;const a=Array.isArray(o?.suggestions)?o.suggestions:[];c.suggestCache.size>60&&c.suggestCache.clear(),c.suggestCache.set(t,a),(document.getElementById("journal-query-input")?.value||"").trim()===e&&!c.selectedIasj&&_(e,a,!1)}catch{s===c.remoteSuggestSeq&&(document.getElementById("journal-query-input")?.value||"").trim()===e&&!c.selectedIasj&&_(e,[],!1)}finally{if(s===c.remoteSuggestSeq){const o=document.getElementById("autocomplete-loading");o&&o.classList.add("hidden"),c.remoteSuggestController===n&&(c.remoteSuggestController=null)}}},200)}function ue(e,t){U(),F(),R(),P(),J(e||t||""),H({preferredIssn:t||""})}function _(e,t=null,s=!1){const i=document.getElementById("iasj-autocomplete-dropdown"),r=document.getElementById("iasj-autocomplete-list"),n=document.getElementById("autocomplete-loading");if(!i||!r)return;if(!e||e.length<2||T(e)){P();return}const o=ce(e,6),a=t!==null?t:c.suggestCache.get(e.toLowerCase())||[],p=typeof normalizeArabicText=="function"?normalizeArabicText:(u=>String(u||"").trim().toLowerCase()),d=new Set;for(const u of o)d.add(p(u.ar)),d.add(p(String(u.ar||"").split("-")[0])),d.add(p(u.en)),d.add(p(String(u.en||"").split("-")[0]));const x=(Array.isArray(a)?a:[]).filter(u=>u&&u.title&&!d.has(p(u.title))).slice(0,5);if(o.length+x.length===0){s?(n&&n.classList.remove("hidden"),r.innerHTML='<div class="px-4 py-3 text-xs text-slate-500 text-center">جاري البحث عن المجلات المقترحة...</div>',i.classList.remove("hidden")):P();return}n&&n.classList.toggle("hidden",!s);const m=x.filter(u=>(Number(u.score)||0)>=70),w=x.filter(u=>(Number(u.score)||0)<70),f=u=>{const C=Array.isArray(u.issns)&&u.issns[0]?u.issns[0]:"",k=/[\u0600-\u06FF]/.test(u.title);return`
         <button type="button"
-                data-pick-suggested-title="${escapeHtml(r.title)}"
-                data-pick-suggested-issn="${escapeHtml(bestIssn)}"
+                data-pick-suggested-title="${l(u.title)}"
+                data-pick-suggested-issn="${l(C)}"
                 class="w-full text-right px-4 py-2.5 hover:bg-primary-50/80 transition flex items-start justify-between gap-3 cursor-pointer">
           <div class="min-w-0 flex-1">
-            <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words" dir="${isArabicTitle ? "rtl" : "ltr"}">${escapeHtml(r.title)}</div>
+            <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words" dir="${k?"rtl":"ltr"}">${l(u.title)}</div>
             <div class="text-[11px] text-slate-500 leading-snug break-words mt-0.5 flex flex-wrap items-center gap-1.5">
-              ${r.publisher ? `<span>${escapeHtml(r.publisher)}</span>` : ""}
-              ${r.publisher && bestIssn ? `<span>•</span>` : ""}
-              ${bestIssn ? `<span class="font-mono text-primary-700" dir="ltr">ISSN: ${escapeHtml(bestIssn)}</span>` : ""}
+              ${u.publisher?`<span>${l(u.publisher)}</span>`:""}
+              ${u.publisher&&C?"<span>•</span>":""}
+              ${C?`<span class="font-mono text-primary-700" dir="ltr">ISSN: ${l(C)}</span>`:""}
             </div>
           </div>
           <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-bold mt-0.5">
             عالمية
           </span>
         </button>
-      `;
-    };
-
-    const renderIasjRow = (j) => `
-      <button type="button" data-pick-iasj-id="${escapeHtml(j.id)}"
+      `},S=u=>`
+      <button type="button" data-pick-iasj-id="${l(u.id)}"
               class="w-full text-right px-4 py-2.5 hover:bg-primary-50/80 transition flex items-start justify-between gap-3 cursor-pointer">
         <div class="min-w-0 flex-1">
-          <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words">${escapeHtml(j.ar)}</div>
-          <div class="text-[11px] text-slate-500 leading-snug break-words mt-0.5" dir="ltr">${escapeHtml(j.en)}</div>
+          <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words">${l(u.ar)}</div>
+          <div class="text-[11px] text-slate-500 leading-snug break-words mt-0.5" dir="ltr">${l(u.en)}</div>
         </div>
         <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 text-[10px] font-bold font-mono mt-0.5">
-          محلية #${escapeHtml(j.id)}
+          محلية #${l(u.id)}
         </span>
       </button>
-    `;
-
-    list.innerHTML = [
-      ...topRemote.map(renderRemoteRow),
-      ...iasjMatches.map(renderIasjRow),
-      ...restRemote.map(renderRemoteRow)
-    ].join("");
-
-    dropdown.classList.remove("hidden");
-  }
-
-  function hideIasjAutocomplete() {
-    const dropdown = document.getElementById("iasj-autocomplete-dropdown");
-    if (dropdown) dropdown.classList.add("hidden");
-    const spin = document.getElementById("autocomplete-loading");
-    if (spin) spin.classList.add("hidden");
-  }
-
-  function selectIasjJournalById(id, runImmediately) {
-    if (typeof IASJ_MASTER_JOURNALS === "undefined") return;
-    const found = IASJ_MASTER_JOURNALS.find(j => String(j.id) === String(id));
-    if (!found) return;
-
-    state.selectedIasj = found;
-    setQueryInput(found.ar);
-    hideIasjAutocomplete();
-
-    const pill = document.getElementById("selected-iasj-pill");
-    const pillTitle = document.getElementById("selected-iasj-title");
-    const pillMeta = document.getElementById("selected-iasj-meta");
-    if (pill && pillTitle && pillMeta) {
-      pillTitle.textContent = found.ar;
-      pillMeta.textContent = `IASJ #${found.id} • ${found.en}`;
-      pill.classList.remove("hidden");
-    }
-
-    if (runImmediately) {
-      executeVerification();
-    }
-  }
-
-  function clearIasjSelection(clearPillOnly = true) {
-    state.selectedIasj = null;
-    const pill = document.getElementById("selected-iasj-pill");
-    if (pill && clearPillOnly !== false) pill.classList.add("hidden");
-    if (pill) pill.classList.add("hidden");
-  }
-
-  function runExampleQuery(query) {
-    clearIasjSelection();
-    setQueryInput(query);
-    if (/[\u0600-\u06FF]/.test(query)) {
-      const iasjAuto = searchIasjLocal(query, 1);
-      if (iasjAuto[0]) {
-        selectIasjJournalById(iasjAuto[0].id, true);
-        return;
-      }
-    }
-    executeVerification();
-  }
-
-  function resetToHome() {
-    stopPredatoryAuditAnimation();
-    cancelPendingRemoteSuggestions();
-    clearIasjSelection();
-    setQueryInput("");
-    updateSmartDetectHint("");
-    hideIasjAutocomplete();
-    document.getElementById("results-dashboard").classList.add("hidden");
-    document.getElementById("checking-loader-section").classList.add("hidden");
-    document.getElementById("empty-welcome-section").classList.remove("hidden");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  async function executeVerification(opts = {}) {
-    const input = document.getElementById("journal-query-input");
-    const rawQuery = (input ? input.value : "").trim();
-    const preferredIssn = normalizeIssnInput(opts?.preferredIssn || "");
-
-    if (!rawQuery && !state.selectedIasj && !preferredIssn) {
-      Swal.fire({
-        icon: "info",
-        text: "أدخل اسم المجلة، رقم ISSN، أو اسم دار النشر للبدء بالفحص.",
-        confirmButtonText: "حسناً",
-        confirmButtonColor: "#082f49"
-      });
-      return;
-    }
-
-    stopPredatoryAuditAnimation();
-    cancelPendingRemoteSuggestions();
-    hideIasjAutocomplete();
-
-    let localIasjMatch = null;
-    if (state.selectedIasj) {
-      localIasjMatch = {
-        journal: state.selectedIasj,
-        matchType: "selected",
-        directUrl: `https://iasj.mohesr.gov.iq/journals/journal/view/${encodeURIComponent(state.selectedIasj.id)}`
-      };
-    } else if (!normalizeIssnInput(rawQuery) && !preferredIssn) {
-      localIasjMatch = findStrictIasjMatch(rawQuery);
-    }
-
-    const reqSeq = ++state.activeRequestSeq;
-    setLoadingState(true);
-
-    try {
-      const workerPayload = {
-        action: "check_journal",
-        mode: "auto",
-        query: rawQuery,
-        iasjId: localIasjMatch?.journal?.id || "",
-        iasjTitleEn: localIasjMatch?.journal?.en || "",
-        preferredIssn
-      };
-
-      const apiData = await callWorkerApi(workerPayload);
-      if (reqSeq !== state.activeRequestSeq) return;
-
-      let liveIasjDetails = apiData?.iasjDetails || null;
-      if (!localIasjMatch) {
-        const resolvedTitle = apiData?.primary?.title || apiData?.externalMeta?.title || "";
-        if (resolvedTitle) {
-          const secondaryIasj = findStrictIasjMatch(resolvedTitle);
-          if (secondaryIasj) {
-            let detObj = liveIasjDetails;
-            if (!detObj) {
-              try {
-                const det = await callWorkerApi({ action: "iasj_details", id: secondaryIasj.journal.id });
-                if (reqSeq !== state.activeRequestSeq) return;
-                if (det?.details) detObj = det.details;
-              } catch {
-              }
-            }
-            const rPrint = normalizeIssnInput(apiData?.primary?.issn);
-            const rElec = normalizeIssnInput(apiData?.primary?.eIssn);
-            const resolvedIssns = [...new Set([
-              normalizeIssnInput(rawQuery),
-              rPrint,
-              rElec,
-              ...(Array.isArray(apiData?.externalMeta?.issns) ? apiData.externalMeta.issns.map(normalizeIssnInput) : [])
-            ].filter(Boolean))];
-            const iPrint = normalizeIssnInput(detObj?.printIssn);
-            const iElec = normalizeIssnInput(detObj?.eIssn);
-            const iasjIssns = [...new Set([iPrint, iElec].filter(Boolean))];
-            const hasOverlap = resolvedIssns.some(x => iasjIssns.includes(x));
-            const hasConflict = resolvedIssns.length > 0 && iasjIssns.length > 0 && !hasOverlap && (
-              iasjIssns.length >= 2
-              || resolvedIssns.length >= 2
-              || (Boolean(iPrint) && Boolean(rPrint) && iPrint !== rPrint)
-              || (Boolean(iElec) && Boolean(rElec) && iElec !== rElec)
-            );
-            if (!hasConflict) {
-              localIasjMatch = secondaryIasj;
-              if (detObj) liveIasjDetails = detObj;
-            }
-          }
-        }
-      }
-
-      const scopusPrimary = apiData?.primary || null;
-      const extMeta = apiData?.externalMeta || null;
-      const resolvedMode = apiData?.mode || "title";
-      const resolvedTitle = scopusPrimary?.title || extMeta?.title || localIasjMatch?.journal?.en || rawQuery;
-      const resolvedPublisher = scopusPrimary?.publisher || extMeta?.publisher || liveIasjDetails?.institution || "";
-
-      const rawHit = checkPredatoryMulti([rawQuery]);
-      const isRawPublisherHit = Boolean(rawHit?.isPredatory && isPublisherPredatorySource(rawHit));
-
-      const predatoryJournal = (!isRawPublisherHit && rawHit)
-        ? rawHit
-        : checkPredatoryMulti([
-            resolvedMode === "publisher" ? "" : resolvedTitle,
-            localIasjMatch?.journal?.en || ""
-          ]);
-
-      const predatoryPublisher = isRawPublisherHit
-        ? rawHit
-        : checkPredatoryMulti([
-            resolvedMode === "publisher" ? rawQuery : "",
-            resolvedPublisher
-          ]);
-
-      const rawMatches = Array.isArray(apiData?.matches) ? apiData.matches : [];
-      const rawSuggestions = Array.isArray(apiData?.suggestions) ? apiData.suggestions : [];
-      const finalMode = (isRawPublisherHit && !scopusPrimary) ? "publisher" : resolvedMode;
-      const didYouMean = (!scopusPrimary && !localIasjMatch && !extMeta && finalMode !== "publisher")
-        ? buildDidYouMeanSuggestions(apiData?.query || rawQuery, rawMatches, rawSuggestions)
-        : [];
-
-      const verificationResult = {
-        id: `CHK-${Date.now().toString(36).toUpperCase()}`,
-        checkedAt: apiData?.checkedAt || new Date().toISOString(),
-        mode: finalMode,
-        query: apiData?.query || rawQuery,
-        foundInScopus: Boolean(apiData?.foundInScopus),
-        upstreamUnavailable: Boolean(apiData?.upstreamUnavailable),
-        scopusAuthBlocked: Boolean(apiData?.scopusAuthBlocked),
-        cached: Boolean(apiData?.cached),
-        primary: scopusPrimary,
-        matches: rawMatches,
-        suggestions: rawSuggestions,
-        didYouMean,
-        externalMeta: extMeta,
-        publisherSummary: apiData?.publisherSummary || null,
-        iasjMatch: localIasjMatch,
-        iasjDetails: liveIasjDetails,
-        predatoryJournal,
-        predatoryPublisher
-      };
-
-      state.lastResult = verificationResult;
-      saveToHistory(verificationResult);
-      renderVerificationDashboard(verificationResult);
-    } catch (err) {
-      if (reqSeq !== state.activeRequestSeq) return;
-      Swal.fire({
-        icon: "error",
-        title: "تعذر إتمام الفحص",
-        text: err?.message || "حدث خطأ أثناء الاتصال بخادم الفحص الآمن. يرجى المحاولة مرة أخرى.",
-        confirmButtonText: "حسناً",
-        confirmButtonColor: "#082f49"
-      });
-      setLoadingState(false);
-    }
-  }
-
-  function isPublisherPredatorySource(hit) {
-    const url = String(hit?.sourceUrl || "").toLowerCase();
-    const name = String(hit?.sourceName || "").toLowerCase();
-    return url.includes("/publishers")
-      || url.includes("dis_pub.php")
-      || (url.includes("beallslist.net") && !url.includes("standalone"))
-      || name.includes("دور النشر")
-      || name.includes("predatory publishers");
-  }
-
-  function checkPredatoryMulti(candidates) {
-    if (typeof checkPredatoryStatus !== "function") return null;
-    for (const raw of candidates) {
-      const text = String(raw || "").trim();
-      if (text.length < 3) continue;
-      const hit = checkPredatoryStatus(text);
-      if (hit && hit.isPredatory) return hit;
-    }
-    return null;
-  }
-
-  function buildDidYouMeanSuggestions(query, scopusMatches, externalSuggestions) {
-    const items = [];
-    const seen = new Set();
-    const norm = typeof normalizeArabicText === "function" ? normalizeArabicText : (s => String(s || "").trim().toLowerCase());
-
-    const pushUnique = (item) => {
-      const key = norm(item.title);
-      if (!key || seen.has(key)) return;
-      seen.add(key);
-      items.push(item);
-    };
-
-    for (const ext of (Array.isArray(externalSuggestions) ? externalSuggestions : [])) {
-      if (!ext || !ext.title) continue;
-      pushUnique({
-        kind: "external",
-        title: ext.title,
-        subtitle: ext.publisher || "",
-        issn: Array.isArray(ext.issns) && ext.issns[0] ? ext.issns[0] : "",
-        badge: "مجلة عالمية",
-        quartile: ""
-      });
-    }
-
-    for (const sc of (Array.isArray(scopusMatches) ? scopusMatches : [])) {
-      if (!sc || !sc.title) continue;
-      pushUnique({
-        kind: "scopus",
-        title: sc.title,
-        subtitle: sc.publisher || "",
-        issn: sc.issn || sc.eIssn || "",
-        badge: sc.isCovered ? (sc.bestQuartile ? `Scopus ${sc.bestQuartile}` : "Scopus") : "متوقفة في Scopus",
-        quartile: sc.bestQuartile || "",
-        isCovered: Boolean(sc.isCovered)
-      });
-    }
-
-    if (query && !normalizeIssnInput(query)) {
-      const localIasj = searchIasjLocal(query, 5);
-      for (const j of localIasj) {
-        pushUnique({
-          kind: "iasj",
-          iasjId: j.id,
-          title: j.ar,
-          subtitle: j.en || "",
-          issn: "",
-          badge: `مجلة محلية • IASJ #${j.id}`,
-          quartile: ""
-        });
-      }
-    }
-
-    return items.slice(0, 8);
-  }
-
-  async function callWorkerApi(bodyObj, signal = null) {
-    const fetchOpts = {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        [CFG.requestHeaderName]: CFG.requestHeaderValue
-      },
-      body: JSON.stringify(bodyObj)
-    };
-    if (signal) fetchOpts.signal = signal;
-    const res = await fetch(CFG.apiBaseUrl, fetchOpts);
-
-    let data = null;
-    try {
-      data = await res.json();
-    } catch {
-      data = null;
-    }
-
-    if (!res.ok || !data || data.ok === false) {
-      throw new Error(data?.error || `خطأ من الخادم (HTTP ${res.status})`);
-    }
-    return data;
-  }
-
-  function setLoadingState(loading) {
-    state.isLoading = loading;
-    const loader = document.getElementById("checking-loader-section");
-    const empty = document.getElementById("empty-welcome-section");
-    const results = document.getElementById("results-dashboard");
-    const btn = document.getElementById("btn-run-check");
-
-    if (loading) {
-      empty.classList.add("hidden");
-      results.classList.add("hidden");
-      loader.classList.remove("hidden");
-      if (btn) btn.disabled = true;
-    } else {
-      loader.classList.add("hidden");
-      if (btn) btn.disabled = false;
-    }
-  }
-
-  function computeVerdict(res) {
-    const isPredJ = Boolean(res.predatoryJournal?.isPredatory);
-    const isPredP = Boolean(res.predatoryPublisher?.isPredatory);
-    const sc = res.primary;
-    const hasIasj = Boolean(res.iasjMatch);
-
-    if (isPredJ || isPredP) {
-      return {
-        level: "danger",
-        badge: "غير معتمدة",
-        title: res.mode === "publisher" ? "تنبيه: دار نشر غير معتمدة" : "تنبيه: مجلة غير معتمدة",
-        description: "",
-        icon: "fa-triangle-exclamation"
-      };
-    }
-
-    if (res.mode === "publisher") {
-      if (res.publisherSummary && res.publisherSummary.activeCount > 0) {
-        return {
-          level: "success",
-          badge: "دار نشر ضمن تصنيف Scopus",
-          title: "",
-          description: "",
-          icon: "fa-circle-check"
-        };
-      }
-      return {
-        level: "neutral",
-        badge: "دار نشر",
-        title: "",
-        description: "",
-        icon: "fa-building-columns"
-      };
-    }
-
-    if (sc && sc.isCovered) {
-      if (hasIasj) {
-        return {
-          level: "success",
-          badge: "مجلة محلية ضمن تصنيف Scopus",
-          title: "",
-          description: "",
-          icon: "fa-award"
-        };
-      }
-      return {
-        level: "success",
-        badge: "مجلة عالمية ضمن تصنيف Scopus",
-        title: "",
-        description: "",
-        icon: "fa-circle-check"
-      };
-    }
-
-    if (sc && sc.isDiscontinued) {
-      return {
-        level: "warning",
-        badge: hasIasj ? "مجلة محلية — متوقفة في Scopus" : "متوقفة في Scopus",
-        title: "",
-        description: "",
-        icon: "fa-circle-exclamation"
-      };
-    }
-
-    if (hasIasj) {
-      return {
-        level: "teal",
-        badge: "مجلة محلية",
-        title: "",
-        description: "",
-        icon: "fa-landmark"
-      };
-    }
-
-    if (res.scopusAuthBlocked || res.upstreamUnavailable) {
-      if (!res.externalMeta) {
-        return {
-          level: "warning",
-          badge: "تنبيه",
-          title: "لا توجد معلومات حول هذه المجلة",
-          description: "يُنصح بالبحث عبر رقم الـ ISSN لدقة النتائج.",
-          hideDisplayTitle: true,
-          hidePrint: true,
-          icon: "fa-circle-exclamation"
-        };
-      }
-      return {
-        level: "info",
-        badge: "",
-        title: "مجلة عالمية",
-        description: "",
-        hideDisplayTitle: true,
-        icon: "fa-globe"
-      };
-    }
-
-    if (!res.externalMeta) {
-      const hasDidYouMean = Array.isArray(res.didYouMean) && res.didYouMean.length > 0;
-      return {
-        level: "warning",
-        badge: "تنبيه",
-        title: hasDidYouMean ? "لم يتم العثور على مجلة مطابقة تماماً لهذا الاسم" : "لا توجد معلومات حول هذه المجلة",
-        description: hasDidYouMean
-          ? "اختر المجلة المقصودة من الاقتراحات أدناه، أو ابحث عبر رقم الـ ISSN لدقة النتائج."
-          : "يُنصح بالبحث عبر رقم الـ ISSN لدقة النتائج.",
-        hideDisplayTitle: true,
-        hidePrint: true,
-        icon: "fa-circle-exclamation"
-      };
-    }
-
-    return {
-      level: "neutral",
-      badge: "خارج تصنيف Scopus",
-      title: "مجلة عالمية",
-      description: "",
-      hideDisplayTitle: true,
-      icon: "fa-globe"
-    };
-  }
-
-  function renderVerificationDashboard(res) {
-    setLoadingState(false);
-    document.getElementById("empty-welcome-section").classList.add("hidden");
-    const dash = document.getElementById("results-dashboard");
-    dash.classList.remove("hidden");
-
-    const verdict = computeVerdict(res);
-    renderVerdictBanner(res, verdict);
-    renderScopusMetricsAndQuartiles(res);
-
-    const detailsGrid = document.getElementById("details-and-predatory-grid");
-    if (verdict.hidePrint) {
-      if (detailsGrid) detailsGrid.classList.add("hidden");
-    } else {
-      if (detailsGrid) detailsGrid.classList.remove("hidden");
-      renderBiblioDetailsCard(res);
-      renderPredatoryAuditCard(res);
-    }
-
-    renderIasjResultCard(res);
-    renderOtherMatchesCard(res);
-    buildPrintableVerificationCard(res, verdict);
-
-    dash.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  function renderVerdictBanner(res, verdict) {
-    const card = document.getElementById("verdict-banner-card");
-    const palettes = {
-      success: "bg-gradient-to-l from-primary-50 via-white to-primary-50/60 border-primary-700 text-primary-900",
-      teal: "bg-gradient-to-l from-primary-50 via-white to-primary-50/60 border-primary-700 text-primary-900",
-      danger: "bg-gradient-to-l from-slate-100 via-white to-primary-50/40 border-primary-900 text-slate-900",
-      warning: "bg-gradient-to-l from-slate-100 via-white to-primary-50/40 border-primary-900 text-slate-900",
-      info: "bg-gradient-to-l from-slate-50 via-white to-primary-50/30 border-slate-300 text-slate-900",
-      neutral: "bg-gradient-to-l from-slate-50 via-white to-slate-100/70 border-slate-300 text-slate-900"
-    };
-    const iconBgs = {
-      success: "bg-primary-800 text-white shadow-primary-900/25",
-      teal: "bg-primary-800 text-white shadow-primary-900/25",
-      danger: "bg-primary-900 text-white shadow-primary-900/30",
-      warning: "bg-primary-900 text-white shadow-primary-900/30",
-      info: "bg-slate-700 text-white shadow-slate-700/20",
-      neutral: "bg-slate-700 text-white shadow-slate-700/20"
-    };
-    const badgeBgs = {
-      success: "bg-primary-800 text-white",
-      teal: "bg-primary-800 text-white",
-      danger: "bg-slate-900 text-white",
-      warning: "bg-slate-900 text-white",
-      info: "bg-slate-700 text-white",
-      neutral: "bg-slate-700 text-white"
-    };
-
-    card.className = `rounded-3xl border-2 p-5 sm:p-7 shadow-lg ${palettes[verdict.level] || palettes.neutral}`;
-
-    const displayTitle = res.primary?.title || res.iasjMatch?.journal?.ar || res.externalMeta?.title || res.query;
-    const sc = res.primary;
-    const qInfo = sc?.bestQuartile ? getQuartileStyle(sc.bestQuartile) : null;
-
-    card.innerHTML = `
+    `;r.innerHTML=[...m.map(f),...o.map(S),...w.map(f)].join(""),i.classList.remove("hidden")}function P(){const e=document.getElementById("iasj-autocomplete-dropdown");e&&e.classList.add("hidden");const t=document.getElementById("autocomplete-loading");t&&t.classList.add("hidden")}function fe(e,t){if(typeof IASJ_MASTER_JOURNALS>"u")return;const s=IASJ_MASTER_JOURNALS.find(i=>String(i.id)===String(e));s&&(c.selectedIasj=s,J(s.ar),P(),t&&H())}function U(){c.selectedIasj=null}function ye(){F(),R(),U(),J(""),P(),document.getElementById("results-dashboard").classList.add("hidden"),document.getElementById("checking-loader-section").classList.add("hidden"),document.getElementById("empty-welcome-section").classList.remove("hidden"),window.scrollTo({top:0,behavior:"smooth"})}async function H(e={}){const t=document.getElementById("journal-query-input"),s=(t?t.value:"").trim(),i=T(e?.preferredIssn||"");if(!s&&!c.selectedIasj&&!i){Swal.fire({icon:"info",text:"أدخل اسم المجلة، رقم ISSN، أو اسم دار النشر للبدء بالفحص.",confirmButtonText:"حسناً",confirmButtonColor:"#082f49"});return}F(),R(),P();let r=null;c.selectedIasj?r={journal:c.selectedIasj,matchType:"selected",directUrl:`https://iasj.mohesr.gov.iq/journals/journal/view/${encodeURIComponent(c.selectedIasj.id)}`}:!T(s)&&!i&&(r=oe(s));const n=++c.activeRequestSeq;Z(!0);try{const o={action:"check_journal",mode:"auto",query:s,iasjId:r?.journal?.id||"",iasjTitleEn:r?.journal?.en||"",preferredIssn:i},a=await z(o);if(n!==c.activeRequestSeq)return;let p=a?.iasjDetails||null;if(!r){const h=a?.primary?.title||a?.externalMeta?.title||"";if(h){const b=oe(h);if(b){let g=p;if(!g)try{const N=await z({action:"iasj_details",id:b.journal.id});if(n!==c.activeRequestSeq)return;N?.details&&(g=N.details)}catch{}const y=T(a?.primary?.issn),j=T(a?.primary?.eIssn),L=[...new Set([T(s),y,j,...Array.isArray(a?.externalMeta?.issns)?a.externalMeta.issns.map(T):[]].filter(Boolean))],I=T(g?.printIssn),$=T(g?.eIssn),q=[...new Set([I,$].filter(Boolean))],D=L.some(N=>q.includes(N));L.length>0&&q.length>0&&!D&&(q.length>=2||L.length>=2||I&&y&&I!==y||$&&j&&$!==j)||(r=b,g&&(p=g))}}}const d=a?.primary||null,x=a?.externalMeta||null,v=a?.mode||"title",m=d?.title||x?.title||r?.journal?.en||s,w=d?.publisher||x?.publisher||p?.institution||"",f=X([s]),S=!!(f?.isPredatory&&ve(f)),u=!S&&f?f:X([v==="publisher"?"":m,r?.journal?.en||""]),C=S?f:X([v==="publisher"?s:"",w]),k=Array.isArray(a?.matches)?a.matches:[],A=Array.isArray(a?.suggestions)?a.suggestions:[],E=S&&!d?"publisher":v,B=!d&&!r&&!x&&E!=="publisher"?we(a?.query||s,k,A):[],M={id:`CHK-${Date.now().toString(36).toUpperCase()}`,checkedAt:a?.checkedAt||new Date().toISOString(),mode:E,query:a?.query||s,foundInScopus:!!a?.foundInScopus,upstreamUnavailable:!!a?.upstreamUnavailable,scopusAuthBlocked:!!a?.scopusAuthBlocked,cached:!!a?.cached,primary:d,matches:k,suggestions:A,didYouMean:B,externalMeta:x,publisherSummary:a?.publisherSummary||null,iasjMatch:r,iasjDetails:p,predatoryJournal:u,predatoryPublisher:C};c.lastResult=M,je(M)}catch(o){if(n!==c.activeRequestSeq)return;Swal.fire({icon:"error",title:"تعذر إتمام الفحص",text:o?.message||"حدث خطأ أثناء الاتصال بخادم الفحص الآمن. يرجى المحاولة مرة أخرى.",confirmButtonText:"حسناً",confirmButtonColor:"#082f49"}),Z(!1)}}function ve(e){const t=String(e?.sourceUrl||"").toLowerCase(),s=String(e?.sourceName||"").toLowerCase();return t.includes("/publishers")||t.includes("dis_pub.php")||t.includes("beallslist.net")&&!t.includes("standalone")||s.includes("دور النشر")||s.includes("predatory publishers")}function X(e){if(typeof checkPredatoryStatus!="function")return null;for(const t of e){const s=String(t||"").trim();if(s.length<3)continue;const i=checkPredatoryStatus(s);if(i&&i.isPredatory)return i}return null}function we(e,t,s){const i=[],r=new Set,n=typeof normalizeArabicText=="function"?normalizeArabicText:(a=>String(a||"").trim().toLowerCase()),o=a=>{const p=n(a.title);!p||r.has(p)||(r.add(p),i.push(a))};for(const a of Array.isArray(s)?s:[])!a||!a.title||o({kind:"external",title:a.title,subtitle:a.publisher||"",issn:Array.isArray(a.issns)&&a.issns[0]?a.issns[0]:"",badge:"مجلة عالمية",quartile:""});for(const a of Array.isArray(t)?t:[])!a||!a.title||o({kind:"scopus",title:a.title,subtitle:a.publisher||"",issn:a.issn||a.eIssn||"",badge:a.isCovered?a.bestQuartile?`Scopus ${a.bestQuartile}`:"Scopus":"متوقفة في Scopus",quartile:a.bestQuartile||"",isCovered:!!a.isCovered});if(e&&!T(e)){const a=ce(e,5);for(const p of a)o({kind:"iasj",iasjId:p.id,title:p.ar,subtitle:p.en||"",issn:"",badge:`مجلة محلية • IASJ #${p.id}`,quartile:""})}return i.slice(0,8)}async function z(e,t=null){const s={method:"POST",headers:{"Content-Type":"application/json",[W.requestHeaderName]:W.requestHeaderValue},body:JSON.stringify(e)};t&&(s.signal=t);const i=await fetch(W.apiBaseUrl,s);let r=null;try{r=await i.json()}catch{r=null}if(!i.ok||!r||r.ok===!1)throw new Error(r?.error||`خطأ من الخادم (HTTP ${i.status})`);return r}function Z(e){c.isLoading=e;const t=document.getElementById("checking-loader-section"),s=document.getElementById("empty-welcome-section"),i=document.getElementById("results-dashboard"),r=document.getElementById("btn-run-check");e?(s.classList.add("hidden"),i.classList.add("hidden"),t.classList.remove("hidden"),r&&(r.disabled=!0)):(t.classList.add("hidden"),r&&(r.disabled=!1))}function Se(e){const t=!!e.predatoryJournal?.isPredatory,s=!!e.predatoryPublisher?.isPredatory,i=e.primary,r=!!e.iasjMatch;if(t||s)return{level:"danger",badge:"غير معتمدة",title:e.mode==="publisher"?"تنبيه: دار نشر غير معتمدة":"تنبيه: مجلة غير معتمدة",description:"",icon:"fa-triangle-exclamation"};if(e.mode==="publisher")return e.publisherSummary&&e.publisherSummary.activeCount>0?{level:"success",badge:"دار نشر ضمن تصنيف Scopus",title:"",description:"",icon:"fa-circle-check"}:{level:"neutral",badge:"دار نشر",title:"",description:"",icon:"fa-building-columns"};if(i&&i.isCovered)return r?{level:"success",badge:"مجلة محلية ضمن تصنيف Scopus",title:"",description:"",icon:"fa-award"}:{level:"success",badge:"مجلة عالمية ضمن تصنيف Scopus",title:"",description:"",icon:"fa-circle-check"};if(i&&i.isDiscontinued)return{level:"warning",badge:r?"مجلة محلية - متوقفة في Scopus":"متوقفة في Scopus",title:"",description:"",icon:"fa-circle-exclamation"};if(r)return{level:"teal",badge:"مجلة محلية",title:"",description:"",icon:"fa-landmark"};if(e.scopusAuthBlocked||e.upstreamUnavailable)return e.externalMeta?{level:"info",badge:"",title:"مجلة عالمية",description:"",hideDisplayTitle:!0,icon:"fa-globe"}:{level:"warning",badge:"تنبيه",title:"لا توجد معلومات حول هذه المجلة",description:"يُنصح بالبحث عبر رقم الـ ISSN لدقة النتائج.",hideDisplayTitle:!0,hidePrint:!0,icon:"fa-circle-exclamation"};if(!e.externalMeta){const n=Array.isArray(e.didYouMean)&&e.didYouMean.length>0;return{level:"warning",badge:"تنبيه",title:n?"لم يتم العثور على مجلة مطابقة تماماً لهذا الاسم":"لا توجد معلومات حول هذه المجلة",description:n?"اختر المجلة المقصودة من الاقتراحات أدناه، أو ابحث عبر رقم الـ ISSN لدقة النتائج.":"يُنصح بالبحث عبر رقم الـ ISSN لدقة النتائج.",hideDisplayTitle:!0,hidePrint:!0,icon:"fa-circle-exclamation"}}return{level:"neutral",badge:"خارج تصنيف Scopus",title:"مجلة عالمية",description:"",hideDisplayTitle:!0,icon:"fa-globe"}}function je(e){Z(!1),document.getElementById("empty-welcome-section").classList.add("hidden");const t=document.getElementById("results-dashboard");t.classList.remove("hidden");const s=Se(e);ke(e,s),Ie(e);const i=document.getElementById("details-and-predatory-grid");s.hidePrint?i&&i.classList.add("hidden"):(i&&i.classList.remove("hidden"),Ae(e),Ce(e)),Ee(e),Le(e),Te(e,s),t.scrollIntoView({behavior:"smooth",block:"start"})}function ke(e,t){const s=document.getElementById("verdict-banner-card"),i={success:"bg-gradient-to-l from-primary-50 via-white to-primary-50/60 border-primary-700 text-primary-900",teal:"bg-gradient-to-l from-primary-50 via-white to-primary-50/60 border-primary-700 text-primary-900",danger:"bg-gradient-to-l from-slate-100 via-white to-primary-50/40 border-primary-900 text-slate-900",warning:"bg-gradient-to-l from-slate-100 via-white to-primary-50/40 border-primary-900 text-slate-900",info:"bg-gradient-to-l from-slate-50 via-white to-primary-50/30 border-slate-300 text-slate-900",neutral:"bg-gradient-to-l from-slate-50 via-white to-slate-100/70 border-slate-300 text-slate-900"},r={success:"bg-primary-800 text-white",teal:"bg-primary-800 text-white",danger:"bg-slate-900 text-white",warning:"bg-slate-900 text-white",info:"bg-slate-700 text-white",neutral:"bg-slate-700 text-white"};s.className=`rounded-3xl border-2 p-5 sm:p-7 shadow-lg ${i[t.level]||i.neutral}`;const n=e.primary?.title||e.iasjMatch?.journal?.ar||e.externalMeta?.title||e.query,o=e.primary,a=o?.bestQuartile?Y(o.bestQuartile):null;s.innerHTML=`
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div class="min-w-0 space-y-1.5">
-          ${(verdict.level !== "danger" && (verdict.badge || sc?.bestQuartile)) ? `
+          ${t.level!=="danger"&&(t.badge||o?.bestQuartile)?`
             <div class="flex flex-wrap items-center gap-2">
-              ${verdict.badge ? `
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${badgeBgs[verdict.level] || badgeBgs.neutral}">
-                  ${escapeHtml(verdict.badge)}
+              ${t.badge?`
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${r[t.level]||r.neutral}">
+                  ${l(t.badge)}
                 </span>
-              ` : ""}
-              ${sc?.bestQuartile ? `
-                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black font-mono ${qInfo.cls}">
-                  Scopus ${escapeHtml(sc.bestQuartile)}
+              `:""}
+              ${o?.bestQuartile?`
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black font-mono ${a.cls}">
+                  Scopus ${l(o.bestQuartile)}
                 </span>
-              ` : ""}
+              `:""}
             </div>
-          ` : ""}
-          ${verdict.title
-            ? `<h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(verdict.title)}</h2>`
-            : `<h2 class="text-base sm:text-lg font-black leading-snug break-words">${escapeHtml(displayTitle)}</h2>`
-          }
-          ${verdict.description ? `<p class="text-xs sm:text-sm opacity-90 leading-relaxed">${escapeHtml(verdict.description)}</p>` : ""}
-          ${(verdict.title && !verdict.hideDisplayTitle) ? `<div class="text-xs font-semibold text-slate-600 break-words">${escapeHtml(displayTitle)}</div>` : ""}
+          `:""}
+          ${t.title?`<h2 class="text-base sm:text-lg font-black leading-snug break-words">${l(t.title)}</h2>`:`<h2 class="text-base sm:text-lg font-black leading-snug break-words">${l(n)}</h2>`}
+          ${t.description?`<p class="text-xs sm:text-sm opacity-90 leading-relaxed">${l(t.description)}</p>`:""}
+          ${t.title&&!t.hideDisplayTitle?`<div class="text-xs font-semibold text-slate-600 break-words">${l(n)}</div>`:""}
         </div>
 
-        ${!verdict.hidePrint ? `
+        ${t.hidePrint?"":`
           <div class="flex shrink-0">
             <button type="button" data-action="print-card" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary-900 hover:bg-primary-800 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95 cursor-pointer">
               <i class="fa-solid fa-print text-primary-200"></i>
               <span>طباعة</span>
             </button>
           </div>
-        ` : ""}
+        `}
       </div>
-    `;
-  }
-
-  function renderScopusMetricsAndQuartiles(res) {
-    const section = document.getElementById("scopus-metrics-section");
-    const grid = document.getElementById("scopus-metrics-grid");
-    const qCard = document.getElementById("subject-quartiles-card");
-    const qSub = document.getElementById("subject-quartiles-subtitle");
-    const qTbody = document.getElementById("subject-quartiles-tbody");
-
-    const sc = res.primary;
-    if (!sc) {
-      if (res.mode === "publisher" && res.publisherSummary && res.publisherSummary.sampleCount > 0) {
-        const ps = res.publisherSummary;
-        section.classList.remove("hidden");
-        qCard.classList.add("hidden");
-        grid.innerHTML = `
+    `}function Ie(e){const t=document.getElementById("scopus-metrics-section"),s=document.getElementById("scopus-metrics-grid"),i=document.getElementById("subject-quartiles-card"),r=document.getElementById("subject-quartiles-tbody"),n=e.primary;if(!n){if(e.mode==="publisher"&&e.publisherSummary&&e.publisherSummary.sampleCount>0){const m=e.publisherSummary;t.classList.remove("hidden"),i.classList.add("hidden"),s.innerHTML=`
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
             <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3 leading-snug">عدد المجلات ضمن دار النشر</div>
             <div class="flex-1 flex items-center justify-center py-1">
-              <span class="text-sm sm:text-base font-bold text-slate-700 font-mono">${ps.sampleCount}</span>
+              <span class="text-sm sm:text-base font-bold text-slate-700 font-mono">${m.sampleCount}</span>
             </div>
           </div>
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
             <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3 leading-snug">عدد المجلات ضمن دار النشر من الربع الأول</div>
             <div class="flex-1 flex items-center justify-center py-1">
-              <span class="text-sm sm:text-base font-bold text-slate-700 font-mono">${ps.quartiles.Q1 || 0}</span>
+              <span class="text-sm sm:text-base font-bold text-slate-700 font-mono">${m.quartiles.Q1||0}</span>
             </div>
           </div>
           <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
@@ -1229,15 +76,15 @@
               <div class="grid grid-cols-3 gap-1.5 w-full">
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
                   <div class="text-[10px] font-bold text-slate-500">Q2</div>
-                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${ps.quartiles.Q2 || 0}</div>
+                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${m.quartiles.Q2||0}</div>
                 </div>
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
                   <div class="text-[10px] font-bold text-slate-500">Q3</div>
-                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${ps.quartiles.Q3 || 0}</div>
+                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${m.quartiles.Q3||0}</div>
                 </div>
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
                   <div class="text-[10px] font-bold text-slate-500">Q4</div>
-                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${ps.quartiles.Q4 || 0}</div>
+                  <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${m.quartiles.Q4||0}</div>
                 </div>
               </div>
             </div>
@@ -1246,44 +93,16 @@
             <div class="text-sm sm:text-base font-extrabold text-primary-900 mb-3 leading-snug">تغطية سكوباس</div>
             <div class="flex-1 flex items-center justify-center py-1">
               <div class="text-xs sm:text-sm font-bold text-slate-700">
-                ${ps.activeCount > 0 ? "ضمن تصنيف سكوباس" : "تغطية متوقفة"}
+                ${m.activeCount>0?"ضمن تصنيف سكوباس":"تغطية متوقفة"}
               </div>
             </div>
           </div>
-        `;
-        return;
-      }
-
-      section.classList.add("hidden");
-      return;
-    }
-
-    section.classList.remove("hidden");
-    const qInfo = getQuartileStyle(sc.bestQuartile);
-    const curYear = new Date().getUTCFullYear();
-    const endYrNum = parseInt(sc.coverageEndYear || "", 10);
-    let coverageRangeShort = "";
-    if (sc.isCovered) {
-      if (sc.coverageStartYear && sc.coverageEndYear && !isNaN(endYrNum) && endYrNum >= curYear - 1) {
-        coverageRangeShort = `${sc.coverageStartYear} حتى ${sc.coverageEndYear}`;
-      } else if (sc.coverageStartYear) {
-        coverageRangeShort = `${sc.coverageStartYear} حتى الآن`;
-      }
-    } else if (sc.coverageStartYear && sc.coverageEndYear) {
-      coverageRangeShort = `${sc.coverageStartYear} حتى ${sc.coverageEndYear}`;
-    } else {
-      coverageRangeShort = sc.coverageYearsAr || "";
-    }
-
-    const primaryCsVal = sc.citeScoreTracker || sc.citeScore || "—";
-    const primaryCsYear = sc.citeScoreTracker ? sc.citeScoreTrackerYear : sc.citeScoreYear;
-
-    grid.innerHTML = `
+        `;return}t.classList.add("hidden");return}t.classList.remove("hidden");const o=Y(n.bestQuartile),a=new Date().getUTCFullYear(),p=parseInt(n.coverageEndYear||"",10);let d="";n.isCovered?n.coverageStartYear&&n.coverageEndYear&&!isNaN(p)&&p>=a-1?d=`${n.coverageStartYear} حتى ${n.coverageEndYear}`:n.coverageStartYear&&(d=`${n.coverageStartYear} حتى الآن`):n.coverageStartYear&&n.coverageEndYear?d=`${n.coverageStartYear} حتى ${n.coverageEndYear}`:d=n.coverageYearsAr||"";const x=n.citeScoreTracker||n.citeScore||"-",v=n.citeScoreTracker?n.citeScoreTrackerYear:n.citeScoreYear;s.innerHTML=`
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
         <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">تقع ضمن الربع :</div>
         <div class="flex-1 flex items-center justify-center py-1">
           <span class="text-sm sm:text-base font-bold text-slate-700 font-mono">
-            ${escapeHtml(sc.bestQuartile || "—")}
+            ${l(n.bestQuartile||"-")}
           </span>
         </div>
       </div>
@@ -1292,17 +111,17 @@
         <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">تغطية سكوباس</div>
         <div class="flex-1 flex flex-col items-center justify-center">
           <div class="text-xs sm:text-sm font-bold text-slate-700">
-            ${sc.isCovered ? "ضمن تصنيف سكوباس" : "تغطية متوقفة"}
+            ${n.isCovered?"ضمن تصنيف سكوباس":"تغطية متوقفة"}
           </div>
-          ${coverageRangeShort ? `<div class="text-[11px] font-semibold text-slate-500 mt-1">${escapeHtml(coverageRangeShort)}</div>` : ""}
+          ${d?`<div class="text-[11px] font-semibold text-slate-500 mt-1">${l(d)}</div>`:""}
         </div>
       </div>
 
       <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center text-center">
         <div class="text-base sm:text-lg font-extrabold text-primary-900 mb-3">معامل التأثير / Cs</div>
         <div class="flex-1 flex flex-col items-center justify-center">
-          <div class="text-sm sm:text-base font-bold text-slate-700 font-mono" dir="ltr">${escapeHtml(primaryCsVal)}</div>
-          ${primaryCsYear ? `<div class="text-[11px] font-semibold text-slate-500 mt-1 font-mono">(${escapeHtml(primaryCsYear)})</div>` : ""}
+          <div class="text-sm sm:text-base font-bold text-slate-700 font-mono" dir="ltr">${l(x)}</div>
+          ${v?`<div class="text-[11px] font-semibold text-slate-500 mt-1 font-mono">(${l(v)})</div>`:""}
         </div>
       </div>
 
@@ -1311,94 +130,39 @@
         <div class="flex-1 w-full flex flex-col items-center justify-center">
           <div class="grid grid-cols-2 gap-2 w-full">
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
-              <div class="text-[10px] font-bold text-slate-500">SJR ${sc.sjrYear ? `(${escapeHtml(sc.sjrYear)})` : ""}</div>
-              <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${escapeHtml(sc.sjr || "—")}</div>
+              <div class="text-[10px] font-bold text-slate-500">SJR ${n.sjrYear?`(${l(n.sjrYear)})`:""}</div>
+              <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${l(n.sjr||"-")}</div>
             </div>
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
-              <div class="text-[10px] font-bold text-slate-500">SNIP ${sc.snipYear ? `(${escapeHtml(sc.snipYear)})` : ""}</div>
-              <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${escapeHtml(sc.snip || "—")}</div>
+              <div class="text-[10px] font-bold text-slate-500">SNIP ${n.snipYear?`(${l(n.snipYear)})`:""}</div>
+              <div class="text-xs sm:text-sm font-bold text-slate-700 font-mono">${l(n.snip||"-")}</div>
             </div>
           </div>
-          ${sc.citationCount ? `<div class="text-[10px] text-slate-500 mt-1.5 font-mono text-center">Citations: ${escapeHtml(formatNumber(sc.citationCount))} • Docs: ${escapeHtml(formatNumber(sc.scholarlyOutput))}</div>` : ""}
+          ${n.citationCount?`<div class="text-[10px] text-slate-500 mt-1.5 font-mono text-center">Citations: ${l(G(n.citationCount))} • Docs: ${l(G(n.scholarlyOutput))}</div>`:""}
         </div>
       </div>
-    `;
-
-    if (Array.isArray(sc.subjectRankings) && sc.subjectRankings.length > 0) {
-      qCard.classList.remove("hidden");
-      if (qSub) qSub.textContent = "";
-      qTbody.innerHTML = sc.subjectRankings.map(r => {
-        const qs = getQuartileStyle(r.quartile);
-        const pct = Math.max(0, Math.min(100, Number(r.percentile) || 0));
-        return `
+    `,Array.isArray(n.subjectRankings)&&n.subjectRankings.length>0?(i.classList.remove("hidden"),r.innerHTML=n.subjectRankings.map(m=>{const w=Y(m.quartile),f=Math.max(0,Math.min(100,Number(m.percentile)||0));return`
           <tr class="hover:bg-slate-50/80 transition">
             <td class="py-3 px-3.5">
-              <div class="font-bold text-slate-900" dir="ltr">${escapeHtml(r.subjectName)}</div>
-              <div class="text-[10px] text-slate-400 font-mono">ASJC Code: ${escapeHtml(r.subjectCode)} ${r.abbrev ? `• ${escapeHtml(r.abbrev)}` : ""}</div>
+              <div class="font-bold text-slate-900" dir="ltr">${l(m.subjectName)}</div>
+              <div class="text-[10px] text-slate-400 font-mono">ASJC Code: ${l(m.subjectCode)} ${m.abbrev?`• ${l(m.abbrev)}`:""}</div>
             </td>
-            <td class="py-3 px-3 text-center font-mono font-bold text-slate-700">${r.rank ? `#${escapeHtml(r.rank)}` : "—"}</td>
+            <td class="py-3 px-3 text-center font-mono font-bold text-slate-700">${m.rank?`#${l(m.rank)}`:"-"}</td>
             <td class="py-3 px-3.5">
               <div class="flex items-center gap-2.5">
                 <div class="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden border border-slate-200">
-                  <div class="h-full rounded-full ${qs.barCls}" style="width: ${pct}%"></div>
+                  <div class="h-full rounded-full ${w.barCls}" style="width: ${f}%"></div>
                 </div>
-                <span class="font-mono font-extrabold text-slate-800 w-10 text-left">${pct}%</span>
+                <span class="font-mono font-extrabold text-slate-800 w-10 text-left">${f}%</span>
               </div>
             </td>
             <td class="py-3 px-3 text-center">
-              <span class="inline-block px-2.5 py-1 rounded-lg border text-xs font-black font-mono ${qs.chipCls}">
-                ${escapeHtml(r.quartile)}
+              <span class="inline-block px-2.5 py-1 rounded-lg border text-xs font-black font-mono ${w.chipCls}">
+                ${l(m.quartile)}
               </span>
             </td>
           </tr>
-        `;
-      }).join("");
-    } else {
-      qCard.classList.add("hidden");
-    }
-  }
-
-  function isLocalIraqiPublisher(name, res) {
-    if (res?.iasjMatch) return true;
-    const raw = String(name || "").trim();
-    if (!raw) return false;
-    const lower = raw.toLowerCase();
-    if (/\b(iraq|iraqi|baghdad|kufa|basrah|basra|mosul|mustansiriyah|babylon|qadisiyah|anbar|tikrit|karbala|kerbala|diyala|wasit|wassit|misan|muthanna|thi-?qar|kirkuk|duhok|erbil|salahaddin|sulaimani|najaf|nahrain)\b/i.test(lower)) {
-      return true;
-    }
-    if (/(العراق|العراقية|بغداد|الكوفة|البصرة|الموصل|المستنصرية|بابل|القادسية|الانبار|الأنبار|تكريت|كربلاء|ديالى|واسط|ميسان|المثنى|ذي قار|كركوك|دهوك|أربيل|اربيل|صلاح الدين|السليمانية|النجف|النهرين|وزارة التعليم العالي)/.test(raw)) {
-      return true;
-    }
-    if (typeof IASJ_MASTER_JOURNALS !== "undefined" && Array.isArray(IASJ_MASTER_JOURNALS)) {
-      const norm = typeof normalizeArabicText === "function" ? normalizeArabicText : (s => String(s || "").trim().toLowerCase());
-      const qn = norm(raw);
-      if (qn.length >= 4) {
-        return IASJ_MASTER_JOURNALS.some(j => {
-          const arParts = String(j.ar || "").split(" - ");
-          const enParts = String(j.en || "").split(" - ");
-          const arInst = arParts.length > 1 ? norm(arParts[arParts.length - 1]) : "";
-          const enInst = enParts.length > 1 ? norm(enParts[enParts.length - 1]) : "";
-          return (arInst && arInst === qn) || (enInst && enInst === qn);
-        });
-      }
-    }
-    return false;
-  }
-
-  function renderBiblioDetailsCard(res) {
-    const card = document.getElementById("biblio-details-card");
-    const sc = res.primary;
-    const ext = res.externalMeta;
-    const iasjD = res.iasjDetails;
-    const isPublisherMode = res.mode === "publisher";
-    const pubIsPred = Boolean(res.predatoryPublisher?.isPredatory);
-
-    if (isPublisherMode) {
-      const pubName = res.matches?.[0]?.publisher || res.publisherSummary?.query || res.query || "غير متوفر";
-      const pubTypeLabel = isLocalIraqiPublisher(pubName, res) ? "محلي" : "عالمي";
-      const ps = res.publisherSummary;
-
-      card.innerHTML = `
+        `}).join("")):i.classList.add("hidden")}function $e(e,t){if(t?.iasjMatch)return!0;const s=String(e||"").trim();if(!s)return!1;const i=s.toLowerCase();if(/\b(iraq|iraqi|baghdad|kufa|basrah|basra|mosul|mustansiriyah|babylon|qadisiyah|anbar|tikrit|karbala|kerbala|diyala|wasit|wassit|misan|muthanna|thi-?qar|kirkuk|duhok|erbil|salahaddin|sulaimani|najaf|nahrain)\b/i.test(i)||/(العراق|العراقية|بغداد|الكوفة|البصرة|الموصل|المستنصرية|بابل|القادسية|الانبار|الأنبار|تكريت|كربلاء|ديالى|واسط|ميسان|المثنى|ذي قار|كركوك|دهوك|أربيل|اربيل|صلاح الدين|السليمانية|النجف|النهرين|وزارة التعليم العالي)/.test(s))return!0;if(typeof IASJ_MASTER_JOURNALS<"u"&&Array.isArray(IASJ_MASTER_JOURNALS)){const r=typeof normalizeArabicText=="function"?normalizeArabicText:(o=>String(o||"").trim().toLowerCase()),n=r(s);if(n.length>=4)return IASJ_MASTER_JOURNALS.some(o=>{const a=String(o.ar||"").split(" - "),p=String(o.en||"").split(" - "),d=a.length>1?r(a[a.length-1]):"",x=p.length>1?r(p[p.length-1]):"";return d&&d===n||x&&x===n})}return!1}function Ae(e){const t=document.getElementById("biblio-details-card"),s=e.primary,i=e.externalMeta,r=e.iasjDetails,n=e.mode==="publisher",o=!!e.predatoryPublisher?.isPredatory;if(n){const f=e.matches?.[0]?.publisher||e.publisherSummary?.query||e.query||"غير متوفر",S=$e(f,e)?"محلي":"عالمي",u=e.publisherSummary;t.innerHTML=`
         <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
           <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center">
             <i class="fa-solid fa-id-card"></i>
@@ -1410,42 +174,26 @@
           <div class="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1">
             <dt class="font-bold text-slate-500 shrink-0">دار النشر :</dt>
             <dd class="font-extrabold sm:text-left break-words flex items-center sm:justify-end gap-2 flex-wrap">
-              <span class="text-slate-900">${escapeHtml(pubName)}</span>
-              ${pubIsPred
-                ? `<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white border border-rose-600 text-[10px] font-extrabold">دار نشر غير معتمد</span>`
-                : ""}
+              <span class="text-slate-900">${l(f)}</span>
+              ${o?'<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white border border-rose-600 text-[10px] font-extrabold">دار نشر غير معتمد</span>':""}
             </dd>
           </div>
           <div class="py-2.5 flex justify-between gap-2">
             <dt class="font-bold text-slate-500">تصنيف دار النشر :</dt>
-            <dd class="font-semibold text-slate-800">${escapeHtml(pubTypeLabel)}</dd>
+            <dd class="font-semibold text-slate-800">${l(S)}</dd>
           </div>
-          ${ps ? `
+          ${u?`
             <div class="py-2.5 flex justify-between gap-2">
               <dt class="font-bold text-slate-500">تغطية سكوباس :</dt>
-              <dd class="font-semibold text-slate-800">${ps.activeCount > 0 ? "ضمن تصنيف سكوباس" : "خارج تصنيف سكوباس"}</dd>
+              <dd class="font-semibold text-slate-800">${u.activeCount>0?"ضمن تصنيف سكوباس":"خارج تصنيف سكوباس"}</dd>
             </div>
             <div class="py-2.5 flex justify-between gap-2">
               <dt class="font-bold text-slate-500">عدد المجلات ضمن دار النشر :</dt>
-              <dd class="font-mono font-bold text-primary-800">${escapeHtml(ps.sampleCount)}</dd>
+              <dd class="font-mono font-bold text-primary-800">${l(u.sampleCount)}</dd>
             </div>
-          ` : ""}
+          `:""}
         </dl>
-      `;
-      return;
-    }
-
-    const title = sc?.title || iasjD?.title || ext?.title || res.iasjMatch?.journal?.ar || res.query;
-    const publisher = sc?.publisher || ext?.publisher || iasjD?.institution || "غير متوفر";
-    const printIssn = sc?.issn || iasjD?.printIssn || ext?.issns?.[0] || "—";
-    const eIssn = sc?.eIssn || iasjD?.eIssn || ext?.issns?.[1] || "—";
-    const hasResolvedInfo = Boolean(sc || ext || iasjD || res.iasjMatch);
-    const typeLabel = sc
-      ? translateAggregationType(sc.aggregationType)
-      : (res.iasjMatch ? "مجلة محلية" : (hasResolvedInfo ? translateAggregationType(ext?.type) : "غير متوفر"));
-    const oaLabel = sc ? (sc.openAccess ? "نعم (Open Access)" : "Subscription & Open Access") : "غير محدد";
-
-    card.innerHTML = `
+      `;return}const a=s?.title||r?.title||i?.title||e.iasjMatch?.journal?.ar||e.query,p=s?.publisher||i?.publisher||r?.institution||"غير متوفر",d=s?.issn||r?.printIssn||i?.issns?.[0]||"-",x=s?.eIssn||r?.eIssn||i?.issns?.[1]||"-",v=!!(s||i||r||e.iasjMatch),m=s?ae(s.aggregationType):e.iasjMatch?"مجلة محلية":v?ae(i?.type):"غير متوفر",w=s?s.openAccess?"نعم (Open Access)":"Subscription & Open Access":"غير محدد";t.innerHTML=`
       <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
         <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center">
           <i class="fa-solid fa-id-card"></i>
@@ -1456,116 +204,42 @@
       <dl class="divide-y divide-slate-100 text-xs sm:text-sm">
         <div class="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1">
           <dt class="font-bold text-slate-500 shrink-0">المجلة :</dt>
-          <dd class="font-extrabold text-slate-900 sm:text-left break-words">${escapeHtml(title)}</dd>
+          <dd class="font-extrabold text-slate-900 sm:text-left break-words">${l(a)}</dd>
         </div>
         <div class="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1">
           <dt class="font-bold text-slate-500 shrink-0">دار النشر :</dt>
           <dd class="font-bold sm:text-left break-words flex items-center sm:justify-end gap-2 flex-wrap">
-            <span class="${pubIsPred ? "text-slate-900" : "text-slate-800"}">${escapeHtml(publisher)}</span>
-            ${publisher !== "غير متوفر" && pubIsPred
-              ? `<span class="px-2 py-0.5 rounded-md bg-slate-900 text-white border border-slate-900 text-[10px] font-extrabold">دار نشر غير معتمدة</span>`
-              : ""}
+            <span class="${o?"text-slate-900":"text-slate-800"}">${l(p)}</span>
+            ${p!=="غير متوفر"&&o?'<span class="px-2 py-0.5 rounded-md bg-slate-900 text-white border border-slate-900 text-[10px] font-extrabold">دار نشر غير معتمدة</span>':""}
           </dd>
         </div>
         <div class="py-2.5 flex justify-between gap-2">
           <dt class="font-bold text-slate-500">Print ISSN:</dt>
-          <dd class="font-mono font-extrabold text-primary-800" dir="ltr">${escapeHtml(printIssn)}</dd>
+          <dd class="font-mono font-extrabold text-primary-800" dir="ltr">${l(d)}</dd>
         </div>
         <div class="py-2.5 flex justify-between gap-2">
           <dt class="font-bold text-slate-500">e-ISSN:</dt>
-          <dd class="font-mono font-extrabold text-primary-800" dir="ltr">${escapeHtml(eIssn)}</dd>
+          <dd class="font-mono font-extrabold text-primary-800" dir="ltr">${l(x)}</dd>
         </div>
         <div class="py-2.5 flex justify-between gap-2">
           <dt class="font-bold text-slate-500">تصنيف المجلة :</dt>
-          <dd class="font-semibold text-slate-800">${escapeHtml(typeLabel)}</dd>
+          <dd class="font-semibold text-slate-800">${l(m)}</dd>
         </div>
-        ${sc ? `
+        ${s?`
           <div class="py-2.5 flex justify-between gap-2">
             <dt class="font-bold text-slate-500">هل المجلة <span dir="ltr">Open Access</span> ؟</dt>
-            <dd class="font-semibold text-slate-800" dir="${sc.openAccess ? "rtl" : "ltr"}">${escapeHtml(oaLabel)}</dd>
+            <dd class="font-semibold text-slate-800" dir="${s.openAccess?"rtl":"ltr"}">${l(w)}</dd>
           </div>
           <div class="py-2.5 flex justify-between gap-2">
             <dt class="font-bold text-slate-500" dir="ltr">Source ID</dt>
-            <dd class="font-mono font-bold text-slate-700">${escapeHtml(sc.sourceId || "—")}</dd>
+            <dd class="font-mono font-bold text-slate-700">${l(s.sourceId||"-")}</dd>
           </div>
-        ` : ""}
+        `:""}
       </dl>
-    `;
-  }
-
-  function stopPredatoryAuditAnimation() {
-    state.predatoryAnimSeq++;
-    if (Array.isArray(state.predatoryAnimTimers)) {
-      for (const tid of state.predatoryAnimTimers) {
-        clearTimeout(tid);
-      }
-    }
-    state.predatoryAnimTimers = [];
-  }
-
-  function detectPredatoryDbCategory(hit) {
-    if (!hit?.isPredatory) return "";
-    const url = String(hit.sourceUrl || "").toLowerCase();
-    const name = String(hit.sourceName || "").toLowerCase();
-    if (url.includes("rdd.edu.iq") || name.includes("وزارة التعليم العالي")) return "mohesr";
-    if (url.includes("beallslist.net") || name.includes("beall") || name.includes("بيل")) return "beall";
-    if (url.includes("predatoryjournals.org") || name.includes("predatory")) return "predatory";
-    return "predatory";
-  }
-
-  function renderPredatoryAuditCard(res) {
-    stopPredatoryAuditAnimation();
-    const animSeq = state.predatoryAnimSeq;
-    const card = document.getElementById("predatory-audit-card");
-    if (!card) return;
-
-    const hitJ = res.predatoryJournal;
-    const hitP = res.predatoryPublisher;
-    const anyHit = Boolean(hitJ?.isPredatory || hitP?.isPredatory);
-    const isPublisherMode = res.mode === "publisher";
-
-    const cardTitle = isPublisherMode ? "هل دار النشر معتمد؟" : "هل المجلة معتمدة؟";
-    const step1Msg = isPublisherMode ? "يتم التحقق الآن من دار النشر..." : "يتم التحقق الآن من المجلة...";
-    const step2Msg = isPublisherMode
-      ? "فحص دار النشر ضمن دور النشر المفترسة والمزيفة والتجارية..."
-      : "فحص المجلة ضمن المجلات المفترسة والمزيفة والتجارية...";
-    const ringFinalSub = isPublisherMode
-      ? (anyHit ? "دار نشر غير معتمد" : "دار نشر معتمد")
-      : (anyHit ? "" : "المجلة معتمدة");
-    const stageFinalClean = isPublisherMode ? "اكتمل الفحص — دار النشر معتمد" : "اكتمل الفحص — المجلة معتمدة";
-    const stageFinalFlagged = isPublisherMode ? "دار نشر غير معتمد !" : "مجلة غير معتمدة !";
-    const reasonPrefix = isPublisherMode
-      ? "دار النشر غير معتمد وذلك بسبب ظهوره في قاعدة بيانات:"
-      : "المجلة غير معتمدة وذلك بسبب ظهورها في قاعدة بيانات:";
-
-    const hitCategories = new Set([
-      detectPredatoryDbCategory(hitJ),
-      detectPredatoryDbCategory(hitP)
-    ].filter(Boolean));
-
-    const detectedDatabases = [];
-    const detectedLinks = [];
-    for (const hit of [hitJ, hitP]) {
-      if (!hit?.isPredatory) continue;
-      const cleanName = String(hit.sourceName || "").replace(/\s+/g, " ").trim();
-      if (cleanName && !detectedDatabases.includes(cleanName)) {
-        detectedDatabases.push(cleanName);
-      }
-      const isPredatorySource = detectPredatoryDbCategory(hit) === "predatory";
-      const safeUrl = sanitizeUrl(hit.sourceUrl);
-      if (!isPredatorySource && safeUrl && !detectedLinks.some(l => l.url === safeUrl)) {
-        detectedLinks.push({ label: cleanName || "المصدر الرسمي", url: safeUrl });
-      }
-    }
-    const dbNamesText = detectedDatabases.join(" و ");
-
-    const ringRadius = 74;
-    const circumference = 2 * Math.PI * ringRadius;
-
-    card.innerHTML = `
+    `}function F(){if(c.predatoryAnimSeq++,Array.isArray(c.predatoryAnimTimers))for(const e of c.predatoryAnimTimers)clearTimeout(e);c.predatoryAnimTimers=[]}function ee(e){if(!e?.isPredatory)return"";const t=String(e.sourceUrl||"").toLowerCase(),s=String(e.sourceName||"").toLowerCase();return t.includes("rdd.edu.iq")||s.includes("وزارة التعليم العالي")?"mohesr":t.includes("beallslist.net")||s.includes("beall")||s.includes("بيل")?"beall":(t.includes("predatoryjournals.org")||s.includes("predatory"),"predatory")}function Ce(e){F();const t=c.predatoryAnimSeq,s=document.getElementById("predatory-audit-card");if(!s)return;const i=e.predatoryJournal,r=e.predatoryPublisher,n=!!(i?.isPredatory||r?.isPredatory),o=e.mode==="publisher",a=o?"هل دار النشر معتمد؟":"هل المجلة معتمدة؟",p=o?"يتم التحقق الآن من دار النشر...":"يتم التحقق الآن من المجلة...",d=o?"فحص دار النشر ضمن دور النشر المفترسة والمزيفة والتجارية...":"فحص المجلة ضمن المجلات المفترسة والمزيفة والتجارية...",x=o?n?"دار نشر غير معتمد":"دار نشر معتمد":n?"":"المجلة معتمدة",v=o?"اكتمل الفحص - دار النشر معتمد":"اكتمل الفحص - المجلة معتمدة",m=o?"دار نشر غير معتمد !":"مجلة غير معتمدة !",w=o?"دار النشر غير معتمد وذلك بسبب ظهوره في قاعدة بيانات:":"المجلة غير معتمدة وذلك بسبب ظهورها في قاعدة بيانات:",f=new Set([ee(i),ee(r)].filter(Boolean)),S=[],u=[];for(const h of[i,r]){if(!h?.isPredatory)continue;const b=String(h.sourceName||"").replace(/\s+/g," ").trim();b&&!S.includes(b)&&S.push(b);const g=ee(h)==="predatory",y=V(h.sourceUrl);!g&&y&&!u.some(j=>j.url===y)&&u.push({label:b||"المصدر الرسمي",url:y})}const C=S.join(" و "),k=74,A=2*Math.PI*k;s.innerHTML=`
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div>
-          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(cardTitle)}</h3>
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${l(a)}</h3>
         </div>
       </div>
 
@@ -1580,15 +254,15 @@
               </linearGradient>
             </defs>
             <circle id="pred-orbit" cx="90" cy="90" r="84" fill="none" stroke="#bae6fd" stroke-width="2" stroke-dasharray="28 18 10 18" stroke-linecap="round" class="audit-orbit-ring" />
-            <circle cx="90" cy="90" r="${ringRadius}" fill="#ffffff" stroke="#e2e8f0" stroke-width="10" />
+            <circle cx="90" cy="90" r="${k}" fill="#ffffff" stroke="#e2e8f0" stroke-width="10" />
             <circle id="pred-ring-arc"
-                    cx="90" cy="90" r="${ringRadius}"
+                    cx="90" cy="90" r="${k}"
                     fill="none"
                     stroke="url(#predScanGrad)"
                     stroke-width="10"
                     stroke-linecap="round"
-                    stroke-dasharray="${circumference.toFixed(2)}"
-                    stroke-dashoffset="${circumference.toFixed(2)}"
+                    stroke-dasharray="${A.toFixed(2)}"
+                    stroke-dashoffset="${A.toFixed(2)}"
                     class="audit-ring-arc" />
           </svg>
 
@@ -1604,7 +278,7 @@
         <div class="w-full space-y-2.5">
           <div id="pred-stage-box" class="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-center gap-2 text-center transition-all duration-300">
             <i id="pred-stage-dot" class="fa-solid fa-circle-notch fa-spin text-primary-700 text-xs shrink-0"></i>
-            <span id="pred-stage-text" class="text-xs sm:text-sm font-bold text-slate-800 audit-step-enter">${escapeHtml(step1Msg)}</span>
+            <span id="pred-stage-text" class="text-xs sm:text-sm font-bold text-slate-800 audit-step-enter">${l(p)}</span>
           </div>
 
           <div class="space-y-1.5">
@@ -1633,237 +307,61 @@
 
         <div id="pred-final-details" class="hidden w-full"></div>
       </div>
-    `;
-
-    const setPillState = (key, mode) => {
-      const el = document.getElementById(`pred-pill-${key}`);
-      if (!el) return;
-      const icon = el.querySelector("i");
-      if (mode === "scanning") {
-        el.className = "px-2 py-1.5 rounded-xl bg-primary-50 border border-primary-300 text-[10px] font-extrabold text-primary-900 flex items-center justify-center gap-1 transition-all duration-300 text-center shadow-sm";
-        if (icon) icon.className = "fa-solid fa-circle-notch fa-spin text-primary-700 text-[9px] shrink-0";
-      } else if (mode === "clean") {
-        el.className = "px-2 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[10px] font-extrabold text-emerald-800 flex items-center justify-center gap-1 transition-all duration-300 text-center";
-        if (icon) icon.className = "fa-solid fa-circle-check text-emerald-600 text-[10px] shrink-0";
-      } else if (mode === "flagged") {
-        el.className = "px-2 py-1.5 rounded-xl bg-rose-50 border border-rose-300 text-[10px] font-extrabold text-rose-800 flex items-center justify-center gap-1 transition-all duration-300 text-center";
-        if (icon) icon.className = "fa-solid fa-circle-xmark text-rose-600 text-[10px] shrink-0";
-      }
-    };
-
-    const setProgress = (pct, ringSublabel, stageMsg) => {
-      const arc = document.getElementById("pred-ring-arc");
-      const pctEl = document.getElementById("pred-ring-percent");
-      const subEl = document.getElementById("pred-ring-sublabel");
-      const bar = document.getElementById("pred-progress-fill");
-      const msgEl = document.getElementById("pred-stage-text");
-
-      const clamped = Math.max(0, Math.min(100, pct));
-      if (arc) arc.style.strokeDashoffset = (circumference * (1 - clamped / 100)).toFixed(2);
-      if (pctEl) pctEl.textContent = `${clamped}%`;
-      if (subEl && ringSublabel !== undefined) {
-        subEl.textContent = ringSublabel;
-        subEl.classList.toggle("hidden", !ringSublabel);
-      }
-      if (bar) bar.style.width = `${clamped}%`;
-      if (msgEl && stageMsg) {
-        msgEl.classList.remove("audit-step-enter");
-        void msgEl.offsetWidth;
-        msgEl.textContent = stageMsg;
-        msgEl.classList.add("audit-step-enter");
-      }
-    };
-
-    const steps = [
-      { delay: 60, pct: 16, sub: "بدء التحقق", msg: step1Msg },
-      { delay: 540, pct: 36, sub: "فحص شامل", msg: step2Msg },
-      {
-        delay: 1080,
-        pct: 58,
-        sub: "وزارة التعليم العالي",
-        msg: "يتم الفحص في قاعدة بيانات وزارة التعليم العالي...",
-        onEnter: () => setPillState("mohesr", "scanning")
-      },
-      {
-        delay: 1620,
-        pct: 78,
-        sub: "Beall's List",
-        msg: "يتم الفحص في قاعدة بيانات Beall's...",
-        onEnter: () => {
-          setPillState("mohesr", hitCategories.has("mohesr") ? "flagged" : "clean");
-          setPillState("beall", "scanning");
-        }
-      },
-      {
-        delay: 2140,
-        pct: 94,
-        sub: "Predatory",
-        msg: "يتم الفحص في قاعدة بيانات Predatory...",
-        onEnter: () => {
-          setPillState("beall", hitCategories.has("beall") ? "flagged" : "clean");
-          setPillState("predatory", "scanning");
-        }
-      },
-      {
-        delay: 2660,
-        pct: 100,
-        sub: ringFinalSub,
-        msg: anyHit ? stageFinalFlagged : stageFinalClean,
-        onEnter: () => {
-          setPillState("predatory", hitCategories.has("predatory") ? "flagged" : "clean");
-
-          const arc = document.getElementById("pred-ring-arc");
-          const orbit = document.getElementById("pred-orbit");
-          const halo = document.getElementById("pred-halo");
-          const iconWrap = document.getElementById("pred-ring-icon-wrap");
-          const iconEl = document.getElementById("pred-ring-icon");
-          const pctEl = document.getElementById("pred-ring-percent");
-          const subEl = document.getElementById("pred-ring-sublabel");
-          const bar = document.getElementById("pred-progress-fill");
-          const shimmer = document.getElementById("pred-progress-shimmer");
-          const stageBox = document.getElementById("pred-stage-box");
-          const stageDot = document.getElementById("pred-stage-dot");
-          const stageText = document.getElementById("pred-stage-text");
-          const finalDetails = document.getElementById("pred-final-details");
-
-          if (orbit) orbit.style.opacity = "0";
-          if (shimmer) shimmer.classList.add("hidden");
-
-          if (anyHit) {
-            if (arc) arc.setAttribute("stroke", "#dc2626");
-            if (halo) {
-              halo.classList.remove("audit-halo-pulse", "bg-primary-100/70");
-              halo.classList.add("bg-rose-100/80");
-            }
-            if (iconWrap) iconWrap.className = "w-10 h-10 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mb-1.5 audit-pop-in";
-            if (iconEl) iconEl.className = "fa-solid fa-triangle-exclamation text-base";
-            if (pctEl) pctEl.className = "text-2xl sm:text-3xl font-black text-rose-700 font-mono leading-none";
-            if (subEl) {
-              if (ringFinalSub) {
-                subEl.textContent = ringFinalSub;
-                subEl.className = "text-[11px] font-black text-rose-700 mt-1.5 leading-tight";
-              } else {
-                subEl.textContent = "";
-                subEl.classList.add("hidden");
-              }
-            }
-            if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-rose-500 to-rose-700";
-            if (stageBox) stageBox.className = "px-3.5 py-3 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center gap-2 text-center";
-            if (stageDot) stageDot.className = "fa-solid fa-circle-xmark text-rose-600 text-sm shrink-0";
-            if (stageText) {
-              stageText.className = "text-xs sm:text-sm font-extrabold text-rose-900 audit-step-enter";
-              stageText.textContent = stageFinalFlagged;
-            }
-            if (finalDetails) {
-              const showJournalRow = Boolean(hitJ?.isPredatory && (!isPublisherMode || !hitP?.isPredatory));
-              const showPublisherRow = Boolean(hitP?.isPredatory);
-              const dbLines = detectedDatabases.length > 0 ? detectedDatabases : ["القوائم المفترسة والمرفوضة"];
-              finalDetails.classList.remove("hidden");
-              finalDetails.innerHTML = `
+    `;const E=(h,b)=>{const g=document.getElementById(`pred-pill-${h}`);if(!g)return;const y=g.querySelector("i");b==="scanning"?(g.className="px-2 py-1.5 rounded-xl bg-primary-50 border border-primary-300 text-[10px] font-extrabold text-primary-900 flex items-center justify-center gap-1 transition-all duration-300 text-center shadow-sm",y&&(y.className="fa-solid fa-circle-notch fa-spin text-primary-700 text-[9px] shrink-0")):b==="clean"?(g.className="px-2 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[10px] font-extrabold text-emerald-800 flex items-center justify-center gap-1 transition-all duration-300 text-center",y&&(y.className="fa-solid fa-circle-check text-emerald-600 text-[10px] shrink-0")):b==="flagged"&&(g.className="px-2 py-1.5 rounded-xl bg-rose-50 border border-rose-300 text-[10px] font-extrabold text-rose-800 flex items-center justify-center gap-1 transition-all duration-300 text-center",y&&(y.className="fa-solid fa-circle-xmark text-rose-600 text-[10px] shrink-0"))},B=(h,b,g)=>{const y=document.getElementById("pred-ring-arc"),j=document.getElementById("pred-ring-percent"),L=document.getElementById("pred-ring-sublabel"),I=document.getElementById("pred-progress-fill"),$=document.getElementById("pred-stage-text"),q=Math.max(0,Math.min(100,h));y&&(y.style.strokeDashoffset=(A*(1-q/100)).toFixed(2)),j&&(j.textContent=`${q}%`),L&&b!==void 0&&(L.textContent=b,L.classList.toggle("hidden",!b)),I&&(I.style.width=`${q}%`),$&&g&&($.classList.remove("audit-step-enter"),$.offsetWidth,$.textContent=g,$.classList.add("audit-step-enter"))},M=[{delay:60,pct:16,sub:"بدء التحقق",msg:p},{delay:540,pct:36,sub:"فحص شامل",msg:d},{delay:1080,pct:58,sub:"وزارة التعليم العالي",msg:"يتم الفحص في قاعدة بيانات وزارة التعليم العالي...",onEnter:()=>E("mohesr","scanning")},{delay:1620,pct:78,sub:"Beall's List",msg:"يتم الفحص في قاعدة بيانات Beall's...",onEnter:()=>{E("mohesr",f.has("mohesr")?"flagged":"clean"),E("beall","scanning")}},{delay:2140,pct:94,sub:"Predatory",msg:"يتم الفحص في قاعدة بيانات Predatory...",onEnter:()=>{E("beall",f.has("beall")?"flagged":"clean"),E("predatory","scanning")}},{delay:2660,pct:100,sub:x,msg:n?m:v,onEnter:()=>{E("predatory",f.has("predatory")?"flagged":"clean");const h=document.getElementById("pred-ring-arc"),b=document.getElementById("pred-orbit"),g=document.getElementById("pred-halo"),y=document.getElementById("pred-ring-icon-wrap"),j=document.getElementById("pred-ring-icon"),L=document.getElementById("pred-ring-percent"),I=document.getElementById("pred-ring-sublabel"),$=document.getElementById("pred-progress-fill"),q=document.getElementById("pred-progress-shimmer"),D=document.getElementById("pred-stage-box"),O=document.getElementById("pred-stage-dot"),N=document.getElementById("pred-stage-text"),se=document.getElementById("pred-final-details");if(b&&(b.style.opacity="0"),q&&q.classList.add("hidden"),n){if(h&&h.setAttribute("stroke","#dc2626"),g&&(g.classList.remove("audit-halo-pulse","bg-primary-100/70"),g.classList.add("bg-rose-100/80")),y&&(y.className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mb-1.5 audit-pop-in"),j&&(j.className="fa-solid fa-triangle-exclamation text-base"),L&&(L.className="text-2xl sm:text-3xl font-black text-rose-700 font-mono leading-none"),I&&(x?(I.textContent=x,I.className="text-[11px] font-black text-rose-700 mt-1.5 leading-tight"):(I.textContent="",I.classList.add("hidden"))),$&&($.className="audit-progress-fill h-full rounded-full bg-gradient-to-l from-rose-500 to-rose-700"),D&&(D.className="px-3.5 py-3 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center gap-2 text-center"),O&&(O.className="fa-solid fa-circle-xmark text-rose-600 text-sm shrink-0"),N&&(N.className="text-xs sm:text-sm font-extrabold text-rose-900 audit-step-enter",N.textContent=m),se){const xe=!!(i?.isPredatory&&(!o||!r?.isPredatory)),me=!!r?.isPredatory,qe=S.length>0?S:["القوائم المفترسة والمرفوضة"];se.classList.remove("hidden"),se.innerHTML=`
                 <div class="p-4 rounded-2xl bg-rose-50/80 border border-rose-200 text-xs text-rose-950 space-y-2.5 text-center audit-step-enter">
                   <div class="font-bold text-rose-900 leading-relaxed">
-                    ${escapeHtml(reasonPrefix)}
+                    ${l(w)}
                   </div>
                   <div class="space-y-1.5">
-                    ${dbLines.map(db => `
+                    ${qe.map(re=>`
                       <div class="px-3 py-1.5 rounded-xl bg-white/90 border border-rose-200/80 font-black text-rose-700 leading-snug break-words" dir="auto">
-                        ${escapeHtml(db)}
+                        ${l(re)}
                       </div>
                     `).join("")}
                   </div>
-                  ${(showJournalRow || showPublisherRow) ? `
+                  ${xe||me?`
                     <div class="pt-1 space-y-1.5 border-t border-rose-200/70">
-                      ${showJournalRow ? `
+                      ${xe?`
                         <div class="space-y-0.5">
                           <div class="text-[11px] font-bold text-rose-800">المجلة المرصودة:</div>
-                          <div class="text-xs font-extrabold text-rose-950 break-words" dir="auto">${escapeHtml(hitJ.name)}</div>
+                          <div class="text-xs font-extrabold text-rose-950 break-words" dir="auto">${l(i.name)}</div>
                         </div>
-                      ` : ""}
-                      ${showPublisherRow ? `
+                      `:""}
+                      ${me?`
                         <div class="space-y-0.5">
                           <div class="text-[11px] font-bold text-rose-800">دار النشر المرصودة:</div>
-                          <div class="text-xs font-extrabold text-rose-950 break-words" dir="auto">${escapeHtml(hitP.name)}</div>
+                          <div class="text-xs font-extrabold text-rose-950 break-words" dir="auto">${l(r.name)}</div>
                         </div>
-                      ` : ""}
+                      `:""}
                     </div>
-                  ` : ""}
-                  ${detectedLinks.length > 0 ? `
+                  `:""}
+                  ${u.length>0?`
                     <div class="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-rose-200/70">
-                      ${detectedLinks.map(l => `
-                        <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-xl bg-white hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold shadow-sm transition">
+                      ${u.map(re=>`
+                        <a href="${l(re.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-xl bg-white hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold shadow-sm transition">
                           <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
                           <span>التحقق من المصدر الرسمي</span>
                         </a>
                       `).join("")}
                     </div>
-                  ` : ""}
+                  `:""}
                 </div>
-              `;
-            }
-          } else {
-            if (arc) arc.setAttribute("stroke", "#059669");
-            if (halo) {
-              halo.classList.remove("audit-halo-pulse", "bg-primary-100/70");
-              halo.classList.add("bg-emerald-100/75");
-            }
-            if (iconWrap) iconWrap.className = "w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mb-1.5 audit-pop-in";
-            if (iconEl) iconEl.className = "fa-solid fa-circle-check text-lg";
-            if (pctEl) pctEl.className = "text-2xl sm:text-3xl font-black text-emerald-700 font-mono leading-none";
-            if (subEl) {
-              subEl.textContent = ringFinalSub;
-              subEl.className = "text-xs font-black text-emerald-700 mt-1.5 leading-tight";
-            }
-            if (bar) bar.className = "audit-progress-fill h-full rounded-full bg-gradient-to-l from-emerald-500 to-emerald-700";
-            if (stageBox) stageBox.className = "px-3.5 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center gap-2 text-center";
-            if (stageDot) stageDot.className = "fa-solid fa-circle-check text-emerald-600 text-sm shrink-0";
-            if (stageText) {
-              stageText.className = "text-xs sm:text-sm font-extrabold text-emerald-900 audit-step-enter";
-              stageText.textContent = stageFinalClean;
-            }
-          }
-        }
-      }
-    ];
-
-    for (const step of steps) {
-      const tid = setTimeout(() => {
-        if (animSeq !== state.predatoryAnimSeq) return;
-        setProgress(step.pct, step.sub, step.msg);
-        if (typeof step.onEnter === "function") step.onEnter();
-      }, step.delay);
-      state.predatoryAnimTimers.push(tid);
-    }
-  }
-
-  function renderIasjResultCard(res) {
-    const card = document.getElementById("iasj-result-card");
-    if (!res.iasjMatch) {
-      card.classList.add("hidden");
-      return;
-    }
-
-    const j = res.iasjMatch.journal;
-    const live = res.iasjDetails;
-    const directUrl = sanitizeUrl(res.iasjMatch.directUrl || `https://iasj.mohesr.gov.iq/journals/journal/view/${encodeURIComponent(j.id)}`);
-    const websiteUrl = sanitizeUrl(live?.website || "");
-
-    card.classList.remove("hidden");
-    card.innerHTML = `
+              `}}else h&&h.setAttribute("stroke","#059669"),g&&(g.classList.remove("audit-halo-pulse","bg-primary-100/70"),g.classList.add("bg-emerald-100/75")),y&&(y.className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mb-1.5 audit-pop-in"),j&&(j.className="fa-solid fa-circle-check text-lg"),L&&(L.className="text-2xl sm:text-3xl font-black text-emerald-700 font-mono leading-none"),I&&(I.textContent=x,I.className="text-xs font-black text-emerald-700 mt-1.5 leading-tight"),$&&($.className="audit-progress-fill h-full rounded-full bg-gradient-to-l from-emerald-500 to-emerald-700"),D&&(D.className="px-3.5 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center gap-2 text-center"),O&&(O.className="fa-solid fa-circle-check text-emerald-600 text-sm shrink-0"),N&&(N.className="text-xs sm:text-sm font-extrabold text-emerald-900 audit-step-enter",N.textContent=v)}}];for(const h of M){const b=setTimeout(()=>{t===c.predatoryAnimSeq&&(B(h.pct,h.sub,h.msg),typeof h.onEnter=="function"&&h.onEnter())},h.delay);c.predatoryAnimTimers.push(b)}}function Ee(e){const t=document.getElementById("iasj-result-card");if(!e.iasjMatch){t.classList.add("hidden");return}const s=e.iasjMatch.journal,i=e.iasjDetails,r=V(e.iasjMatch.directUrl||`https://iasj.mohesr.gov.iq/journals/journal/view/${encodeURIComponent(s.id)}`),n=V(i?.website||"");t.classList.remove("hidden"),t.innerHTML=`
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 mb-4 border-b border-primary-100">
         <div>
           <h3 class="text-sm sm:text-base font-extrabold text-primary-900">مجلة محلية ضمن تصنيف وزارة التعليم العالي والبحث العلمي</h3>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <a href="${escapeHtml(directUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-800 hover:bg-primary-900 text-white text-xs font-bold shadow transition">
+          <a href="${l(r)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary-800 hover:bg-primary-900 text-white text-xs font-bold shadow transition">
             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
             <span>زيارة المجلة</span>
           </a>
-          ${websiteUrl ? `
-            <a href="${escapeHtml(websiteUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-primary-50 text-primary-800 border border-primary-200 text-xs font-bold transition">
+          ${n?`
+            <a href="${l(n)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-primary-50 text-primary-800 border border-primary-200 text-xs font-bold transition">
               <i class="fa-solid fa-globe text-[10px]"></i>
               <span>موقع المجلة الرسمي</span>
             </a>
-          ` : ""}
+          `:""}
         </div>
       </div>
 
@@ -1871,13 +369,13 @@
         <div class="p-4 rounded-2xl bg-primary-50/70 border border-primary-200/80 flex flex-col items-center text-center">
           <span class="text-xs sm:text-sm font-extrabold text-primary-900 mb-2">الاسم</span>
           <div class="flex-1 flex items-center justify-center">
-            <span class="font-extrabold text-slate-900 leading-relaxed">${escapeHtml(j.ar)}</span>
+            <span class="font-extrabold text-slate-900 leading-relaxed">${l(s.ar)}</span>
           </div>
         </div>
         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center text-center">
           <span class="text-xs sm:text-sm font-extrabold text-primary-900 mb-2" dir="ltr">Journal</span>
           <div class="flex-1 flex items-center justify-center">
-            <span class="font-bold text-slate-800 leading-relaxed" dir="ltr">${escapeHtml(j.en)}</span>
+            <span class="font-bold text-slate-800 leading-relaxed" dir="ltr">${l(s.en)}</span>
           </div>
         </div>
         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center text-center">
@@ -1885,111 +383,64 @@
           <div class="flex-1 flex flex-col items-center justify-center gap-1 text-xs">
             <div class="flex items-center justify-center gap-1.5" dir="ltr">
               <span class="font-semibold text-slate-500">Print:</span>
-              <span class="font-mono font-bold text-primary-800" dir="auto">${escapeHtml(live?.printIssn || "غير مدرج")}</span>
+              <span class="font-mono font-bold text-primary-800" dir="auto">${l(i?.printIssn||"غير مدرج")}</span>
             </div>
             <div class="flex items-center justify-center gap-1.5" dir="ltr">
               <span class="font-semibold text-slate-500">e-ISSN:</span>
-              <span class="font-mono font-bold text-primary-800" dir="auto">${escapeHtml(live?.eIssn || "غير مدرج")}</span>
+              <span class="font-mono font-bold text-primary-800" dir="auto">${l(i?.eIssn||"غير مدرج")}</span>
             </div>
           </div>
         </div>
         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center text-center">
           <span class="text-xs sm:text-sm font-extrabold text-primary-900 mb-2" dir="ltr">Volume / Issue N</span>
           <div class="flex-1 flex items-center justify-center">
-            <span class="text-xl font-black text-primary-900 font-mono">${live?.issuesCount !== null && live?.issuesCount !== undefined ? escapeHtml(formatNumber(live.issuesCount)) : "متاح عبر البوابة"}</span>
+            <span class="text-xl font-black text-primary-900 font-mono">${i?.issuesCount!==null&&i?.issuesCount!==void 0?l(G(i.issuesCount)):"متاح عبر البوابة"}</span>
           </div>
         </div>
       </div>
-    `;
-  }
-
-  function renderOtherMatchesCard(res) {
-    const card = document.getElementById("other-matches-card");
-    const list = Array.isArray(res.matches) ? res.matches : [];
-    const didYouMean = Array.isArray(res.didYouMean) ? res.didYouMean : [];
-
-    if (res.mode !== "publisher" && (res.primary || res.iasjMatch || res.externalMeta)) {
-      card.classList.add("hidden");
-      card.innerHTML = "";
-      return;
-    }
-
-    if (res.mode !== "publisher" && didYouMean.length > 0) {
-      const heading = didYouMean.length === 1
-        ? "هل تقصد هذه المجلة؟"
-        : `هل تقصد إحدى هذه المجلات؟ (${didYouMean.length} اقتراح)`;
-
-      card.classList.remove("hidden");
-      card.innerHTML = `
+    `}function Le(e){const t=document.getElementById("other-matches-card"),s=Array.isArray(e.matches)?e.matches:[],i=Array.isArray(e.didYouMean)?e.didYouMean:[];if(e.mode!=="publisher"&&(e.primary||e.iasjMatch||e.externalMeta)){t.classList.add("hidden"),t.innerHTML="";return}if(e.mode!=="publisher"&&i.length>0){const o=i.length===1?"هل تقصد هذه المجلة؟":`هل تقصد إحدى هذه المجلات؟ (${i.length} اقتراح)`;t.classList.remove("hidden"),t.innerHTML=`
         <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center shrink-0">
               <i class="fa-solid fa-lightbulb"></i>
             </div>
             <div>
-              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(heading)}</h3>
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${l(o)}</h3>
               <p class="text-[11px] text-slate-500">اضغط على المجلة المقصودة لتعبئتها في شريط البحث وفحصها مباشرة</p>
             </div>
           </div>
         </div>
 
         <div class="divide-y divide-slate-100 rounded-2xl border border-slate-200 overflow-hidden bg-white">
-          ${didYouMean.map(item => {
-            const isArabic = /[\u0600-\u06FF]/.test(item.title);
-            const badgeCls = item.kind === "iasj"
-              ? "bg-primary-50 text-primary-800 border-primary-200"
-              : (item.kind === "scopus" && item.isCovered)
-                ? "bg-primary-900 text-white border-primary-900"
-                : "bg-slate-100 text-slate-700 border-slate-200";
-            const actionAttrs = item.kind === "iasj"
-              ? `data-pick-iasj-id="${escapeHtml(item.iasjId)}"`
-              : `data-pick-suggested-title="${escapeHtml(item.title)}" data-pick-suggested-issn="${escapeHtml(item.issn || "")}"`;
-            return `
+          ${i.map(a=>{const p=/[\u0600-\u06FF]/.test(a.title),d=a.kind==="iasj"?"bg-primary-50 text-primary-800 border-primary-200":a.kind==="scopus"&&a.isCovered?"bg-primary-900 text-white border-primary-900":"bg-slate-100 text-slate-700 border-slate-200",x=a.kind==="iasj"?`data-pick-iasj-id="${l(a.iasjId)}"`:`data-pick-suggested-title="${l(a.title)}" data-pick-suggested-issn="${l(a.issn||"")}"`;return`
               <div class="p-3.5 sm:p-4 hover:bg-primary-50/50 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="min-w-0 flex-1 space-y-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-extrabold ${badgeCls}">
-                      ${escapeHtml(item.badge)}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-extrabold ${d}">
+                      ${l(a.badge)}
                     </span>
-                    ${item.issn ? `<span class="text-[11px] font-mono font-bold text-primary-800" dir="ltr">ISSN: ${escapeHtml(item.issn)}</span>` : ""}
+                    ${a.issn?`<span class="text-[11px] font-mono font-bold text-primary-800" dir="ltr">ISSN: ${l(a.issn)}</span>`:""}
                   </div>
-                  <div class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug break-words" dir="${isArabic ? "rtl" : "ltr"}">
-                    ${escapeHtml(item.title)}
+                  <div class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug break-words" dir="${p?"rtl":"ltr"}">
+                    ${l(a.title)}
                   </div>
-                  ${item.subtitle ? `<div class="text-[11px] text-slate-500 break-words" dir="auto">${escapeHtml(item.subtitle)}</div>` : ""}
+                  ${a.subtitle?`<div class="text-[11px] text-slate-500 break-words" dir="auto">${l(a.subtitle)}</div>`:""}
                 </div>
-                <button type="button" ${actionAttrs}
+                <button type="button" ${x}
                         class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary-800 hover:bg-primary-900 text-white text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer">
                   <i class="fa-solid fa-magnifying-glass text-[10px] text-primary-200"></i>
                   <span>فحص هذه المجلة</span>
                 </button>
               </div>
-            `;
-          }).join("")}
+            `}).join("")}
         </div>
-      `;
-      return;
-    }
-
-    const showList = list;
-    if (showList.length === 0) {
-      card.classList.add("hidden");
-      card.innerHTML = "";
-      return;
-    }
-
-    const heading = res.mode === "publisher"
-      ? `المجلات المفهرسة لدار النشر "${res.query}" في سكوباس (${showList.length} مجلة)`
-      : `نتائج مطابقة أخرى في سكوباس (${showList.length} مجلة — اضغط على أي مجلة لفحصها بالتفصيل)`;
-
-    card.classList.remove("hidden");
-    card.innerHTML = `
+      `;return}const r=s;if(r.length===0){t.classList.add("hidden"),t.innerHTML="";return}const n=e.mode==="publisher"?`المجلات المفهرسة لدار النشر "${e.query}" في سكوباس (${r.length} مجلة)`:`نتائج مطابقة أخرى في سكوباس (${r.length} مجلة - اضغط على أي مجلة لفحصها بالتفصيل)`;t.classList.remove("hidden"),t.innerHTML=`
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-700 border border-primary-200 flex items-center justify-center">
             <i class="fa-solid fa-table-list"></i>
           </div>
-          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(heading)}</h3>
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${l(n)}</h3>
         </div>
       </div>
 
@@ -2007,84 +458,51 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            ${showList.map(m => {
-              const qs = getQuartileStyle(m.bestQuartile);
-              const bestIssn = m.issn || m.eIssn || "";
-              return `
+            ${r.map(o=>{const a=Y(o.bestQuartile),p=o.issn||o.eIssn||"";return`
                 <tr class="hover:bg-primary-50/50 transition">
-                  <td class="py-3 px-3.5 font-bold text-slate-900" dir="ltr">${escapeHtml(m.title)}</td>
-                  <td class="py-3 px-3 text-slate-600" dir="ltr">${escapeHtml(m.publisher || "—")}</td>
-                  <td class="py-3 px-3 text-center font-mono text-primary-800" dir="ltr">${escapeHtml(bestIssn || "—")}</td>
+                  <td class="py-3 px-3.5 font-bold text-slate-900" dir="ltr">${l(o.title)}</td>
+                  <td class="py-3 px-3 text-slate-600" dir="ltr">${l(o.publisher||"-")}</td>
+                  <td class="py-3 px-3 text-center font-mono text-primary-800" dir="ltr">${l(p||"-")}</td>
                   <td class="py-3 px-3 text-center">
-                    <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${m.isCovered ? "bg-primary-50 text-primary-800 border border-primary-200" : "bg-slate-900 text-white"}">
-                      ${m.isCovered ? "مستمرة" : "متوقفة"}
+                    <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${o.isCovered?"bg-primary-50 text-primary-800 border border-primary-200":"bg-slate-900 text-white"}">
+                      ${o.isCovered?"مستمرة":"متوقفة"}
                     </span>
                   </td>
-                  <td class="py-3 px-3 text-center font-mono font-bold text-slate-800">${escapeHtml(m.citeScoreTracker || m.citeScore || "—")}</td>
+                  <td class="py-3 px-3 text-center font-mono font-bold text-slate-800">${l(o.citeScoreTracker||o.citeScore||"-")}</td>
                   <td class="py-3 px-3 text-center">
-                    <span class="inline-block px-2 py-0.5 rounded-md border text-[10px] font-black font-mono ${qs.chipCls}">
-                      ${escapeHtml(m.bestQuartile || "—")}
+                    <span class="inline-block px-2 py-0.5 rounded-md border text-[10px] font-black font-mono ${a.chipCls}">
+                      ${l(o.bestQuartile||"-")}
                     </span>
                   </td>
                   <td class="py-3 px-3 text-center">
                     <button type="button"
-                            ${bestIssn ? `data-inspect-issn="${escapeHtml(bestIssn)}"` : `data-inspect-title="${escapeHtml(m.title)}"`}
+                            ${p?`data-inspect-issn="${l(p)}"`:`data-inspect-title="${l(o.title)}"`}
                             class="px-3 py-1.5 rounded-lg bg-primary-800 hover:bg-primary-900 text-white text-[11px] font-bold transition cursor-pointer">
                       عرض التفاصيل
                     </button>
                   </td>
                 </tr>
-              `;
-            }).join("")}
+              `}).join("")}
           </tbody>
         </table>
       </div>
-    `;
-  }
-
-  function buildPrintableVerificationCard(res, verdict) {
-    const el = document.getElementById("print-verification-card");
-    if (!el) return;
-
-    const sc = res.primary;
-    const iasj = res.iasjMatch?.journal;
-    const nowStr = new Date().toLocaleString("ar-IQ");
-    const isPub = res.mode === "publisher";
-    const title = isPub ? "—" : (sc?.title || iasj?.ar || res.externalMeta?.title || res.query);
-    const publisher = isPub
-      ? (res.matches?.[0]?.publisher || res.publisherSummary?.query || res.query || "غير متوفر")
-      : (sc?.publisher || res.externalMeta?.publisher || res.iasjDetails?.institution || "غير متوفر");
-    const printIssn = sc?.issn || res.iasjDetails?.printIssn || "—";
-    const eIssn = sc?.eIssn || res.iasjDetails?.eIssn || "—";
-
-    const ranksRows = (sc?.subjectRankings || []).map(r => `
+    `}function Te(e,t){const s=document.getElementById("print-verification-card");if(!s)return;const i=e.primary,r=e.iasjMatch?.journal,n=new Date().toLocaleString("ar-IQ"),o=e.mode==="publisher",a=o?"-":i?.title||r?.ar||e.externalMeta?.title||e.query,p=o?e.matches?.[0]?.publisher||e.publisherSummary?.query||e.query||"غير متوفر":i?.publisher||e.externalMeta?.publisher||e.iasjDetails?.institution||"غير متوفر",d=i?.issn||e.iasjDetails?.printIssn||"-",x=i?.eIssn||e.iasjDetails?.eIssn||"-",v=(i?.subjectRankings||[]).map(f=>`
       <tr>
-        <td style="border:1px solid #334155;padding:6px 8px;text-align:left;" dir="ltr">${escapeHtml(r.subjectName)}</td>
-        <td style="border:1px solid #334155;padding:6px 8px;text-align:center;">${r.rank ? "#" + escapeHtml(r.rank) : "—"}</td>
-        <td style="border:1px solid #334155;padding:6px 8px;text-align:center;">${escapeHtml(r.percentile)}%</td>
-        <td style="border:1px solid #334155;padding:6px 8px;text-align:center;font-weight:bold;">${escapeHtml(r.quartile)}</td>
+        <td style="border:1px solid #334155;padding:6px 8px;text-align:left;" dir="ltr">${l(f.subjectName)}</td>
+        <td style="border:1px solid #334155;padding:6px 8px;text-align:center;">${f.rank?"#"+l(f.rank):"-"}</td>
+        <td style="border:1px solid #334155;padding:6px 8px;text-align:center;">${l(f.percentile)}%</td>
+        <td style="border:1px solid #334155;padding:6px 8px;text-align:center;font-weight:bold;">${l(f.quartile)}</td>
       </tr>
-    `).join("");
-
-    const rawVerdictLabel = verdict.badge || verdict.title || "";
-    const printVerdictLabel = rawVerdictLabel === "مجلة عالمية ضمن تصنيف Scopus"
-      ? "مجلة عالمية معتمدة ضمن مستوعب Scopus"
-      : rawVerdictLabel === "مجلة محلية ضمن تصنيف Scopus"
-        ? "مجلة محلية معتمدة ضمن مستوعب Scopus"
-        : rawVerdictLabel === "دار نشر ضمن تصنيف Scopus"
-          ? "دار نشر معتمد ضمن مستوعب Scopus"
-          : rawVerdictLabel;
-
-    el.innerHTML = `
+    `).join(""),m=t.badge||t.title||"",w=m==="مجلة عالمية ضمن تصنيف Scopus"?"مجلة عالمية معتمدة ضمن مستوعب Scopus":m==="مجلة محلية ضمن تصنيف Scopus"?"مجلة محلية معتمدة ضمن مستوعب Scopus":m==="دار نشر ضمن تصنيف Scopus"?"دار نشر معتمد ضمن مستوعب Scopus":m;s.innerHTML=`
       <div style="border-bottom:2px solid #082f49;padding-bottom:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;">
         <div style="font-size:12px;line-height:1.7;">
-          <div style="font-weight:900;font-size:14px;">جامعة الكوفة — كلية التخطيط العمراني</div>
+          <div style="font-weight:900;font-size:14px;">جامعة الكوفة - كلية التخطيط العمراني</div>
           <div style="font-weight:700;">منصة فضاء الباحث العراقي</div>
         </div>
         <img src="logo.png" alt="Logo" style="width:70px;height:70px;object-fit:contain;">
         <div style="font-size:11px;text-align:left;line-height:1.7;" dir="ltr">
-          <div><strong>Report ID:</strong> ${escapeHtml(res.id)}</div>
-          <div><strong>Date:</strong> ${escapeHtml(nowStr)}</div>
+          <div><strong>Report ID:</strong> ${l(e.id)}</div>
+          <div><strong>Date:</strong> ${l(n)}</div>
           <div><strong>Portal:</strong> jor.physplan.com</div>
         </div>
       </div>
@@ -2092,50 +510,48 @@
       <h2 style="text-align:center;font-size:16px;font-weight:900;margin:0 0 14px 0;">نتيجة الفحص</h2>
 
       <div style="border:2px solid #082f49;border-radius:10px;padding:12px 14px;margin-bottom:16px;background:#f8fafc;">
-        <div style="font-size:13px;font-weight:900;margin-bottom:4px;">النتيجة : ${escapeHtml(printVerdictLabel)}</div>
-        ${verdict.description ? `<div style="font-size:12px;line-height:1.7;">${escapeHtml(verdict.description)}</div>` : ""}
+        <div style="font-size:13px;font-weight:900;margin-bottom:4px;">النتيجة : ${l(w)}</div>
+        ${t.description?`<div style="font-size:12px;line-height:1.7;">${l(t.description)}</div>`:""}
       </div>
 
       <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;">
         <tbody>
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;width:30%;text-align:right;">اسم المجلة</th>
-            <td style="border:1px solid #334155;padding:7px;font-weight:bold;">${escapeHtml(title)}</td>
+            <td style="border:1px solid #334155;padding:7px;font-weight:bold;">${l(a)}</td>
           </tr>
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">دار النشر / المؤسسة</th>
-            <td style="border:1px solid #334155;padding:7px;">${escapeHtml(publisher)}</td>
+            <td style="border:1px solid #334155;padding:7px;">${l(p)}</td>
           </tr>
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">ISSN / e-ISSN</th>
-            <td style="border:1px solid #334155;padding:7px;font-family:monospace;">Print: ${escapeHtml(printIssn)} &nbsp;|&nbsp; Electronic: ${escapeHtml(eIssn)}</td>
+            <td style="border:1px solid #334155;padding:7px;font-family:monospace;">Print: ${l(d)} &nbsp;|&nbsp; Electronic: ${l(x)}</td>
           </tr>
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">حالة التغطية في Scopus</th>
-            <td style="border:1px solid #334155;padding:7px;">${sc ? `${escapeHtml(sc.coverageStatusAr)} — ${escapeHtml(sc.coverageYearsAr)}` : ((res.scopusAuthBlocked || res.upstreamUnavailable) ? "تعذر التحقق من سكوباس حالياً (بانتظار إكمال تفعيل ربط الخادم)" : "غير مفهرسة في سكوباس")}</td>
+            <td style="border:1px solid #334155;padding:7px;">${i?`${l(i.coverageStatusAr)} - ${l(i.coverageYearsAr)}`:e.scopusAuthBlocked||e.upstreamUnavailable?"تعذر التحقق من سكوباس حالياً (بانتظار إكمال تفعيل ربط الخادم)":"غير مفهرسة في سكوباس"}</td>
           </tr>
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">التصنيف <span dir="ltr">&amp; CiteScore</span></th>
             <td style="border:1px solid #334155;padding:7px;">
-              ${sc ? `Quartile: <strong>${escapeHtml(sc.bestQuartile || "—")}</strong> | Cs Tracker: <strong>${escapeHtml(sc.citeScoreTracker || sc.citeScore || "—")}</strong> | SJR: ${escapeHtml(sc.sjr || "—")} | SNIP: ${escapeHtml(sc.snip || "—")}` : "—"}
+              ${i?`Quartile: <strong>${l(i.bestQuartile||"-")}</strong> | Cs Tracker: <strong>${l(i.citeScoreTracker||i.citeScore||"-")}</strong> | SJR: ${l(i.sjr||"-")} | SNIP: ${l(i.snip||"-")}`:"-"}
             </td>
           </tr>
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">هل المجلة محلية ؟</th>
-            <td style="border:1px solid #334155;padding:7px;">${iasj ? `معتمدة ضمن IASJ (#${escapeHtml(iasj.id)}) — ${escapeHtml(iasj.ar)}` : "ليست ضمن المجلات المحلية العراقية"}</td>
+            <td style="border:1px solid #334155;padding:7px;">${r?`معتمدة ضمن IASJ (#${l(r.id)}) - ${l(r.ar)}`:"ليست ضمن المجلات المحلية العراقية"}</td>
           </tr>
           <tr>
-            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">${isPub ? "هل دار النشر معتمد ؟" : "هل المجلة معتمدة ؟"}</th>
+            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">${o?"هل دار النشر معتمد ؟":"هل المجلة معتمدة ؟"}</th>
             <td style="border:1px solid #334155;padding:7px;font-weight:bold;">
-              ${(res.predatoryJournal?.isPredatory || res.predatoryPublisher?.isPredatory)
-                ? (isPub ? "دار نشر غير معتمد" : "مجلة غير معتمدة")
-                : (isPub ? "دار نشر معتمد" : "مجلة معتمدة")}
+              ${e.predatoryJournal?.isPredatory||e.predatoryPublisher?.isPredatory?o?"دار نشر غير معتمد":"مجلة غير معتمدة":o?"دار نشر معتمد":"مجلة معتمدة"}
             </td>
           </tr>
         </tbody>
       </table>
 
-      ${ranksRows ? `
+      ${v?`
         <h3 style="font-size:13px;font-weight:900;margin:0 0 8px 0;">المجلات المفهرسة ضمن سكوباس</h3>
         <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px;">
           <thead>
@@ -2146,216 +562,7 @@
               <th style="border:1px solid #334155;padding:6px 8px;text-align:center;">Quartile</th>
             </tr>
           </thead>
-          <tbody>${ranksRows}</tbody>
+          <tbody>${v}</tbody>
         </table>
-      ` : ""}
-    `;
-  }
-
-  function printVerificationCard() {
-    if (!state.lastResult) return;
-    window.print();
-  }
-
-  async function copyVerificationSummary() {
-    if (!state.lastResult) return;
-    const res = state.lastResult;
-    const v = computeVerdict(res);
-    const sc = res.primary;
-    const lines = [
-      `نتيجة فحص رصانة المجلة — بوابة جامعة الكوفة (jor.physplan.com)`,
-      `المجلة / الهدف: ${sc?.title || res.iasjMatch?.journal?.ar || res.query}`,
-      `الحكم: ${v.badge}`,
-      sc ? `سكوباس: ${sc.coverageStatusAr} | ${sc.coverageYearsAr} | الربع: ${sc.bestQuartile || "—"} | CiteScore: ${sc.citeScore || "—"}` : ((res.scopusAuthBlocked || res.upstreamUnavailable) ? `سكوباس: تعذر التحقق حالياً (بانتظار إكمال تفعيل ربط الخادم)` : `سكوباس: غير مفهرسة`),
-      res.iasjMatch ? `المجلات العراقية (IASJ): معتمدة (#${res.iasjMatch.journal.id})` : null,
-      `القوائم المفترسة: ${(res.predatoryJournal?.isPredatory || res.predatoryPublisher?.isPredatory) ? "تحذير! مدرجة في القوائم المفترسة" : "سليمة (غير مدرجة)"}`
-    ].filter(Boolean).join("\n");
-
-    try {
-      await navigator.clipboard.writeText(lines);
-      Swal.fire({
-        toast: true,
-        position: "top-start",
-        icon: "success",
-        title: "تم نسخ خلاصة الفحص بنجاح",
-        showConfirmButton: false,
-        timer: 2000
-      });
-    } catch {
-      Swal.fire({ icon: "info", title: "خلاصة الفحص", text: lines, confirmButtonText: "إغلاق" });
-    }
-  }
-
-  function loadCachedCatalog() {
-    try {
-      const raw = localStorage.getItem(STORAGE_CATALOG_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          window.CUSTOM_PREDATORY_ENTRIES = parsed;
-        }
-      }
-    } catch {
-    }
-  }
-
-  async function syncCatalogFromWorker(silent) {
-    if (silent) {
-      const lastTs = Number(localStorage.getItem(STORAGE_CATALOG_TS_KEY) || 0);
-      if (lastTs && Date.now() - lastTs < CATALOG_CACHE_MS && Array.isArray(window.CUSTOM_PREDATORY_ENTRIES)) {
-        return;
-      }
-    }
-
-    const icon = document.getElementById("sync-catalog-icon");
-    if (icon) icon.classList.add("fa-spin");
-
-    try {
-      const data = await callWorkerApi({ action: "catalog_updates" });
-      if (Array.isArray(data.entries) && data.entries.length > 0) {
-        window.CUSTOM_PREDATORY_ENTRIES = data.entries;
-        try {
-          localStorage.setItem(STORAGE_CATALOG_KEY, JSON.stringify(data.entries));
-          localStorage.setItem(STORAGE_CATALOG_TS_KEY, String(Date.now()));
-        } catch {
-        }
-        updateDatasetStats();
-        if (!silent) {
-          Swal.fire({
-            toast: true,
-            position: "top-start",
-            icon: "success",
-            title: `تم تحديث القوائم السحابية (${data.entries.length.toLocaleString("en-US")} سجل)`,
-            showConfirmButton: false,
-            timer: 3000
-          });
-        }
-      }
-    } catch {
-      if (!silent) {
-        Swal.fire({
-          toast: true,
-          position: "top-start",
-          icon: "warning",
-          title: "يتم استخدام القوائم المحلية المدمجة حالياً",
-          showConfirmButton: false,
-          timer: 2500
-        });
-      }
-    } finally {
-      if (icon) icon.classList.remove("fa-spin");
-    }
-  }
-
-  function updateDatasetStats() {
-    const iasjEl = document.getElementById("stat-iasj-total");
-    const predEl = document.getElementById("stat-predatory-total");
-
-    const iasjCount = (typeof IASJ_MASTER_JOURNALS !== "undefined" && Array.isArray(IASJ_MASTER_JOURNALS))
-      ? IASJ_MASTER_JOURNALS.length
-      : 0;
-    const basePred = (typeof PREDATORY_MASTER_ENTRIES !== "undefined" && Array.isArray(PREDATORY_MASTER_ENTRIES))
-      ? PREDATORY_MASTER_ENTRIES.length
-      : 0;
-    const extraPred = Array.isArray(window.CUSTOM_PREDATORY_ENTRIES) ? window.CUSTOM_PREDATORY_ENTRIES.length : 0;
-
-    if (iasjEl) iasjEl.textContent = iasjCount.toLocaleString("en-US");
-    if (predEl) predEl.textContent = (basePred + extraPred).toLocaleString("en-US");
-  }
-
-  function getHistory() {
-    try {
-      const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function saveToHistory(res) {
-    try {
-      const verdict = computeVerdict(res);
-      const item = {
-        query: res.query,
-        mode: res.mode,
-        title: res.primary?.title || res.iasjMatch?.journal?.ar || res.externalMeta?.title || res.query,
-        iasjId: res.iasjMatch?.journal?.id || "",
-        quartile: res.primary?.bestQuartile || "",
-        badge: verdict.badge,
-        level: verdict.level,
-        time: new Date().toLocaleString("ar-IQ")
-      };
-      const existing = getHistory().filter(h => !(h.query === item.query && h.mode === item.mode));
-      existing.unshift(item);
-      localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(existing.slice(0, MAX_HISTORY_ITEMS)));
-      updateHistoryBadge();
-    } catch {
-    }
-  }
-
-  function updateHistoryBadge() {
-    const badge = document.getElementById("history-count-badge");
-    if (!badge) return;
-    const count = getHistory().length;
-    badge.textContent = String(count);
-    badge.classList.toggle("hidden", count === 0);
-  }
-
-  function renderHistoryModal() {
-    const list = document.getElementById("history-modal-list");
-    if (!list) return;
-    const items = getHistory();
-    if (items.length === 0) {
-      list.innerHTML = `<div class="p-10 text-center text-xs text-slate-400">لا توجد عمليات فحص محفوظة في سجل هذا الجهاز بعد.</div>`;
-      return;
-    }
-
-    const colorMap = {
-      success: "bg-primary-50 text-primary-800 border-primary-200",
-      teal: "bg-primary-50 text-primary-800 border-primary-200",
-      danger: "bg-slate-900 text-white border-slate-900",
-      warning: "bg-slate-900 text-white border-slate-900",
-      info: "bg-slate-100 text-slate-700 border-slate-200",
-      neutral: "bg-slate-100 text-slate-700 border-slate-200"
-    };
-
-    list.innerHTML = items.map((h, idx) => `
-      <button type="button" data-history-idx="${idx}" class="w-full text-right p-3.5 rounded-2xl border border-slate-200 hover:border-primary-400 hover:bg-primary-50/40 transition flex items-center justify-between gap-3 cursor-pointer">
-        <div class="min-w-0 flex-1">
-          <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${escapeHtml(h.title)}</div>
-          <div class="flex flex-wrap items-center gap-2 mt-1">
-            <span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${colorMap[h.level] || colorMap.neutral}">${escapeHtml(h.badge)}</span>
-            <span class="text-[10px] text-slate-400 font-mono">${escapeHtml(h.time)}</span>
-          </div>
-        </div>
-        <i class="fa-solid fa-arrow-left text-slate-400 text-xs shrink-0"></i>
-      </button>
-    `).join("");
-  }
-
-  function replayHistoryItem(idx) {
-    const items = getHistory();
-    const item = items[idx];
-    if (!item) return;
-    toggleModal("modal-history", false);
-    if (item.iasjId) {
-      selectIasjJournalById(item.iasjId, true);
-      return;
-    }
-    clearIasjSelection();
-    setQueryInput(item.query);
-    executeVerification();
-  }
-
-  function clearHistory() {
-    localStorage.removeItem(STORAGE_HISTORY_KEY);
-    updateHistoryBadge();
-    renderHistoryModal();
-  }
-
-  function toggleModal(id, show) {
-    const el = document.getElementById(id);
-    if (el) el.classList.toggle("hidden", !show);
-  }
-})();
+      `:""}
+    `}function Be(){c.lastResult&&window.print()}function Me(){try{const e=localStorage.getItem(ie);if(e){const t=JSON.parse(e);Array.isArray(t)&&t.length>0&&(window.CUSTOM_PREDATORY_ENTRIES=t)}}catch{}}async function Ne(){const e=Number(localStorage.getItem(ne)||0);if(!(e&&Date.now()-e<ge&&Array.isArray(window.CUSTOM_PREDATORY_ENTRIES)))try{const t=await z({action:"catalog_updates"});if(Array.isArray(t.entries)&&t.entries.length>0){window.CUSTOM_PREDATORY_ENTRIES=t.entries;try{localStorage.setItem(ie,JSON.stringify(t.entries)),localStorage.setItem(ne,String(Date.now()))}catch{}}}catch{}}function te(e,t){const s=document.getElementById(e);s&&s.classList.toggle("hidden",!t)}})();

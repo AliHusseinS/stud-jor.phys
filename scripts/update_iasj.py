@@ -68,7 +68,6 @@ def main() -> int:
         if ar_name:
             journals.append({"id": jid, "ar": ar_name, "en": en_name})
 
-    # Safety guard: avoid overwriting valid data if the Ministry portal returns a partial/error page
     if len(journals) < 400:
         print(f"ABORT: Fetched only {len(journals)} journals (< 400). Keeping existing iasj_data.js.", file=sys.stderr)
         return 1
