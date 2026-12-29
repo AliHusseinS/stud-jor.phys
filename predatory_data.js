@@ -93,12 +93,25 @@ function getCleanPredatoryVariants(text) {
   return Array.from(res);
 }
 
+const EXEMPT_PREDATORY_VARIANTS = new Set([
+  'multidisciplinary digital publishing institute mdpi',
+  'multidisciplinary digital publishing institute',
+  'mdpi',
+  'mdpi ag',
+  'mdpi publishing',
+  'mdpi multidisciplinary digital publishing institute',
+  'multidisciplinary digital publishing institute mdpi ag'
+]);
+
 function checkPredatoryStatus(query) {
   if (!query || typeof query !== 'string') return null;
   const qNorm = normalizePredatoryText(query);
   if (qNorm.length < 3) return null;
 
   const qVariants = getCleanPredatoryVariants(query);
+  if (qVariants.some(qv => EXEMPT_PREDATORY_VARIANTS.has(qv))) {
+    return null;
+  }
 
   let customList = [];
   try {
