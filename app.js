@@ -540,7 +540,7 @@
           </tr>
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">هل المجلة محلية ؟</th>
-            <td style="border:1px solid #334155;padding:7px;">${r?`معتمدة ضمن IASJ (#${l(r.id)}) - ${l(r.ar)}`:"ليست ضمن المجلات المحلية العراقية"}</td>
+            <td style="border:1px solid #334155;padding:7px;">${r?`معتمدة ضمن IASJ (#${l(r.id)}) - ${l(r.ar)}`:"ليست ضمن المجلات المحلية "}</td>
           </tr>
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">${o?"هل دار النشر معتمد ؟":"هل المجلة معتمدة ؟"}</th>
@@ -552,7 +552,7 @@
       </table>
 
       ${v?`
-        <h3 style="font-size:13px;font-weight:900;margin:0 0 8px 0;">المجلات المفهرسة ضمن سكوباس</h3>
+        <h3 style="font-size:13px;font-weight:900;margin:0 0 8px 0;">المجالات المفهرسة ضمن سكوباس</h3>
         <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px;">
           <thead>
             <tr style="background:#f1f5f9;">
