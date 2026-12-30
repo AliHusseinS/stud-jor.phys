@@ -93,15 +93,46 @@ function getCleanPredatoryVariants(text) {
   return Array.from(res);
 }
 
-const EXEMPT_PREDATORY_VARIANTS = new Set([
-  'multidisciplinary digital publishing institute mdpi',
-  'multidisciplinary digital publishing institute',
-  'mdpi',
-  'mdpi ag',
-  'mdpi publishing',
-  'mdpi multidisciplinary digital publishing institute',
-  'multidisciplinary digital publishing institute mdpi ag'
-]);
+let _cachedExemptListRef = null;
+let _cachedExemptListLen = -1;
+let _cachedExemptSet = null;
+
+function getExemptPredatorySet() {
+  let list = null;
+  if (typeof EXEMPT_JOURNALS_AND_PUBLISHERS !== 'undefined' && Array.isArray(EXEMPT_JOURNALS_AND_PUBLISHERS)) {
+    list = EXEMPT_JOURNALS_AND_PUBLISHERS;
+  } else if (typeof window !== 'undefined' && Array.isArray(window.EXEMPT_JOURNALS_AND_PUBLISHERS)) {
+    list = window.EXEMPT_JOURNALS_AND_PUBLISHERS;
+  }
+  if (!list || list.length === 0) return null;
+  if (_cachedExemptSet && _cachedExemptListRef === list && _cachedExemptListLen === list.length) {
+    return _cachedExemptSet;
+  }
+  const set = new Set();
+  for (let i = 0; i < list.length; i++) {
+    const raw = typeof list[i] === 'string' ? list[i] : (list[i] && (list[i].name || list[i][0]) || '');
+    if (!raw || typeof raw !== 'string') continue;
+    const norm = normalizePredatoryText(raw);
+    if (norm.length >= 3) addPredatoryVariant(set, norm);
+    const noParens = raw.replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '');
+    const noParensNorm = normalizePredatoryText(noParens);
+    if (noParensNorm.length >= 4) addPredatoryVariant(set, noParensNorm);
+  }
+  _cachedExemptListRef = list;
+  _cachedExemptListLen = list.length;
+  _cachedExemptSet = set;
+  return set;
+}
+
+function isExemptPredatoryEntry(query) {
+  if (!query || typeof query !== 'string') return false;
+  const qNorm = normalizePredatoryText(query);
+  if (qNorm.length < 3) return false;
+  const exemptSet = getExemptPredatorySet();
+  if (!exemptSet || exemptSet.size === 0) return false;
+  const qVariants = getCleanPredatoryVariants(query);
+  return qVariants.some(qv => exemptSet.has(qv));
+}
 
 function checkPredatoryStatus(query) {
   if (!query || typeof query !== 'string') return null;
@@ -109,7 +140,8 @@ function checkPredatoryStatus(query) {
   if (qNorm.length < 3) return null;
 
   const qVariants = getCleanPredatoryVariants(query);
-  if (qVariants.some(qv => EXEMPT_PREDATORY_VARIANTS.has(qv))) {
+  const exemptSet = getExemptPredatorySet();
+  if (exemptSet && qVariants.some(qv => exemptSet.has(qv))) {
     return null;
   }
 
