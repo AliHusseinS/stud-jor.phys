@@ -273,6 +273,53 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261230k" defer></script>
+  <div id="modal-report" data-backdrop-close="close-report" class="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 ssc-modal-backdrop hidden">
+    <div class="w-full sm:max-w-lg max-h-[88dvh] sm:max-h-[86vh] flex flex-col bg-white border-t-2 sm:border-2 border-primary-900 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden text-right" dir="rtl">
+      <div class="shrink-0 px-4 sm:px-6 pt-3 sm:pt-5 pb-3.5 border-b border-slate-200 bg-white">
+        <div class="sm:hidden w-12 h-1.5 rounded-full bg-slate-300 mx-auto mb-3" aria-hidden="true"></div>
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-primary-900 text-white flex items-center justify-center shrink-0">
+              <i class="fa-regular fa-flag text-sm"></i>
+            </div>
+            <h3 class="text-sm sm:text-base font-extrabold text-primary-900">إبلاغ عن مشكلة</h3>
+          </div>
+          <button type="button" data-action="close-report" aria-label="إغلاق" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 flex items-center justify-center text-sm shrink-0 transition cursor-pointer">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <form id="report-issue-form" class="flex-1 min-h-0 flex flex-col overflow-hidden" novalidate>
+        <div id="report-modal-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scroll p-4 sm:p-6 space-y-4">
+          <div id="report-target-summary" class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2 text-xs"></div>
+
+          <div class="space-y-1.5">
+            <label for="report-issue-type" class="block text-xs font-extrabold text-slate-700">نوع المشكلة</label>
+            <select id="report-issue-type" name="issueType" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-primary-800 focus:ring-2 focus:ring-primary-800/15">
+              <option value="">-- اختر نوع المشكلة --</option>
+              <option value="false_positive">1- المجلة معتمدة وظهرت في الفحص مجلة غير معتمدة</option>
+              <option value="false_negative">2- المجلة غير معتمدة وظهرت في الفحص مجلة معتمدة</option>
+              <option value="other">3- أخرى</option>
+            </select>
+          </div>
+
+          <div id="report-other-wrap" class="hidden space-y-1.5">
+            <label for="report-custom-message" class="block text-xs font-extrabold text-slate-700">اكتب تفاصيل المشكلة</label>
+            <textarea id="report-custom-message" name="customMessage" rows="4" maxlength="600" placeholder="اشرح المشكلة بالتفصيل..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-primary-800 focus:ring-2 focus:ring-primary-800/15 resize-none"></textarea>
+          </div>
+
+          <div id="report-modal-alert" class="hidden rounded-xl border border-primary-800 bg-primary-50 px-3.5 py-2.5 text-xs font-bold text-primary-900"></div>
+        </div>
+
+        <div class="shrink-0 px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <button type="button" data-action="close-report" class="w-full sm:w-auto min-h-[42px] px-5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold transition cursor-pointer">إلغاء</button>
+          <button type="submit" id="btn-submit-report" class="w-full sm:w-auto min-h-[42px] px-6 py-2 rounded-xl bg-primary-900 hover:bg-primary-800 active:scale-[0.99] text-white text-xs font-extrabold transition cursor-pointer">إرسال</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261230m" defer></script>
 </body>
 </html>
