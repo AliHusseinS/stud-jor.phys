@@ -26,6 +26,7 @@
   <script src="exempt_data.js?v=20261230b" defer></script>
   <script src="predatory2_data.js?v=20261230a" defer></script>
   <script src="predatory_data.js?v=20261230d" defer></script>
+  <script src="hajked_data.js?v=20261230g" defer></script>
 </head>
 <body class="text-slate-800 antialiased selection:bg-primary-500 selection:text-white flex flex-col min-h-screen relative">
 
@@ -245,6 +246,30 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261230f" defer></script>
+  <div id="modal-hijacked" data-backdrop-close="close-hijacked" class="no-print fixed inset-0 z-50 flex items-center justify-center p-4 ssc-modal-backdrop hidden">
+    <div class="w-full max-w-2xl max-h-[88vh] overflow-y-auto custom-scroll bg-white border-2 border-primary-900 rounded-3xl p-5 sm:p-6 shadow-2xl relative text-right" dir="rtl">
+      <button type="button" data-action="close-hijacked" aria-label="إغلاق" class="absolute top-4 left-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center text-xs transition cursor-pointer">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="flex items-center gap-3 pb-4 mb-4 border-b border-slate-200 pl-10">
+        <div class="w-10 h-10 rounded-xl bg-primary-900 text-white flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation text-sm"></i>
+        </div>
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-primary-900">تنبيه: رُصدت نسخة مختطفة من هذه المجلة</h3>
+          <p class="text-[11px] sm:text-xs text-slate-600 font-semibold mt-0.5">توجد نسخة مزيفة تنتحل اسم المجلة برابط أو رقم معياري مختلف — يرجى التحقق من البيانات الأصلية أدناه قبل الإرسال.</p>
+        </div>
+      </div>
+
+      <div id="hijacked-modal-body" class="space-y-4"></div>
+
+      <div class="mt-5 pt-4 border-t border-slate-100 flex justify-end">
+        <button type="button" data-action="close-hijacked" class="px-5 py-2 rounded-xl bg-primary-900 hover:bg-primary-800 text-white text-xs font-bold transition cursor-pointer">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261230g" defer></script>
 </body>
 </html>
