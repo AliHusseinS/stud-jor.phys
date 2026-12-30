@@ -48,44 +48,165 @@ function normalizePredatoryText(str) {
     .toLowerCase();
 }
 
+const PREDATORY_ACRONYM_STOPWORDS = new Set([
+  'the', 'and', 'for', 'all', 'new', 'old', 'vol', 'num', 'iss', 'edn', 'ser',
+  'inc', 'llc', 'ltd', 'pvt', 'org', 'com', 'net', 'edu', 'gov', 'www', 'http', 'https',
+  'pdf', 'xml', 'api', 'url', 'doi', 'issn', 'eissn', 'isbn', 'print', 'online', 'open', 'access',
+  'usa', 'uk', 'uae', 'india', 'iraq', 'iran', 'egypt', 'china', 'japan', 'korea', 'russia',
+  'europe', 'asia', 'africa', 'arabic', 'english', 'french', 'german', 'spanish', 'turkish',
+  'switzerland', 'germany', 'pakistan', 'malaysia', 'nigeria', 'canada', 'australia', 'brazil',
+  'science', 'sciences', 'journal', 'journals', 'study', 'studies', 'research', 'researches',
+  'review', 'reviews', 'letter', 'letters', 'report', 'reports', 'series', 'edition',
+  'general', 'applied', 'medical', 'clinical', 'current', 'modern', 'recent', 'annual',
+  'monthly', 'weekly', 'daily', 'quarterly', 'international', 'national', 'regional',
+  'central', 'western', 'eastern', 'northern', 'southern', 'global', 'world',
+  'university', 'college', 'academy', 'academic', 'institute', 'society', 'foundation',
+  'press', 'group', 'media', 'publishing', 'publisher', 'publishers', 'publication', 'publications',
+  'sci', 'med', 'eng', 'bio', 'law', 'art', 'soc', 'eco', 'phy', 'che', 'mat', 'agr', 'vet', 'int', 'res', 'rev', 'rep', 'pub', 'sys', 'app', 'tec'
+]);
+
+function singularizeAcademicWord(w) {
+  if (!w || w.length < 5 || !/^[a-z]+$/.test(w)) return w;
+  if (/(?:ss|us|is|ics|ous|ias)$/.test(w)) return w;
+  if (w.endsWith('ies') && w.length >= 5) return w.slice(0, -3) + 'y';
+  if (/(?:ch|sh|x)es$/.test(w) && w.length >= 5) return w.slice(0, -2);
+  if (w.endsWith('s')) return w.slice(0, -1);
+  return w;
+}
+
+function singularizeAcademicTitle(norm) {
+  if (!norm || norm.length < 10 || !norm.includes(' ')) return '';
+  const words = norm.split(' ');
+  if (words.length < 2) return '';
+  let changed = false;
+  const out = new Array(words.length);
+  for (let i = 0; i < words.length; i++) {
+    const s = singularizeAcademicWord(words[i]);
+    if (s !== words[i]) changed = true;
+    out[i] = s;
+  }
+  return changed ? out.join(' ') : '';
+}
+
+function isLikelyAcronymToken(rawToken) {
+  const t = String(rawToken || '').trim();
+  if (!t || /\s/.test(t)) return false;
+  const compact = t.replace(/[.\-]/g, '');
+  if (compact.length < 3 || compact.length > 16) return false;
+  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(compact)) return false;
+  const upperCount = (compact.match(/[A-Z]/g) || []).length;
+  const hasLower = /[a-z]/.test(compact);
+  if (hasLower && upperCount < 2) return false;
+  if (!hasLower && upperCount < 3) return false;
+  const norm = normalizePredatoryText(compact);
+  if (!norm || norm.length < 3 || PREDATORY_ACRONYM_STOPWORDS.has(norm)) return false;
+  return true;
+}
+
+function addAcronymVariant(set, rawToken) {
+  if (!isLikelyAcronymToken(rawToken)) return;
+  const compact = String(rawToken).replace(/[.\-]/g, '').trim().toLowerCase();
+  const norm = normalizePredatoryText(rawToken);
+  if (norm && norm.length >= 3 && !PREDATORY_ACRONYM_STOPWORDS.has(norm)) set.add(norm);
+  if (compact && compact.length >= 3 && !PREDATORY_ACRONYM_STOPWORDS.has(compact)) set.add(compact);
+}
+
 function addPredatoryVariant(set, rawNorm) {
   if (!rawNorm) return;
   set.add(rawNorm);
+  const sing = singularizeAcademicTitle(rawNorm);
+  if (sing) set.add(sing);
   const withoutThe = rawNorm.replace(/^the\s+/, '');
-  if (withoutThe) set.add(withoutThe);
-  const withoutLegal = withoutThe.replace(/\s+(?:llc|inc|ltd|pvt\s+ltd|limited|corp|corporation|co|gmbh|sdn\s+bhd)$/i, '').trim();
-  if (withoutLegal && withoutLegal !== withoutThe && withoutLegal.length >= 10 && withoutLegal.includes(' ')) {
+  if (withoutThe && withoutThe !== rawNorm) {
+    set.add(withoutThe);
+    const singNoThe = singularizeAcademicTitle(withoutThe);
+    if (singNoThe) set.add(singNoThe);
+  }
+  const base = withoutThe || rawNorm;
+  const withoutLegal = base.replace(/\s+(?:llc|inc|ltd|pvt\s+ltd|limited|corp|corporation|co|gmbh|sdn\s+bhd)$/i, '').trim();
+  if (withoutLegal && withoutLegal !== base && withoutLegal.length >= 10 && withoutLegal.includes(' ')) {
     set.add(withoutLegal);
+    const singLegal = singularizeAcademicTitle(withoutLegal);
+    if (singLegal) set.add(singLegal);
   }
 }
 
 function getCleanPredatoryVariants(text) {
   if (!text || typeof text !== 'string') return [];
   const res = new Set();
-  
-  const norm = normalizePredatoryText(text);
+  const trimmed = text.trim();
+
+  const norm = normalizePredatoryText(trimmed);
   addPredatoryVariant(res, norm);
 
-  const matches = text.match(/\(([^)]+)\)|\[([^\]]+)\]/g);
+  // If the entire query itself is a compact dotted/hyphenated acronym (e.g. C.A.J.M.T.C.S or CAJMTCS)
+  if (isLikelyAcronymToken(trimmed)) {
+    addAcronymVariant(res, trimmed);
+  }
+
+  // Extract parenthetical/bracketed abbreviations and alternate full titles
+  const matches = trimmed.match(/\(([^)]+)\)|\[([^\]]+)\]/g);
   if (matches) {
     for (const m of matches) {
       const inside = m.replace(/[()[\]]/g, '').trim();
-      const insideNorm = normalizePredatoryText(inside);
-      if (insideNorm && insideNorm.length >= 4) {
-        addPredatoryVariant(res, insideNorm);
+      if (!inside) continue;
+      if (isLikelyAcronymToken(inside)) {
+        addAcronymVariant(res, inside);
+      } else {
+        const insideNorm = normalizePredatoryText(inside);
+        if (insideNorm && insideNorm.length >= 4 && !PREDATORY_ACRONYM_STOPWORDS.has(insideNorm)) {
+          if (insideNorm.includes(' ') || insideNorm.length >= 5) {
+            addPredatoryVariant(res, insideNorm);
+          }
+        }
       }
     }
   }
 
-  const noParens = text.replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '');
+  // Strip parenthetical/bracketed blocks -> title without abbreviation
+  const noParens = trimmed.replace(/\s*\([^)]*\)/g, ' ').replace(/\s*\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
   const noParensNorm = normalizePredatoryText(noParens);
-  addPredatoryVariant(res, noParensNorm);
+  if (noParensNorm && noParensNorm.length >= 3 && !PREDATORY_ACRONYM_STOPWORDS.has(noParensNorm)) {
+    addPredatoryVariant(res, noParensNorm);
+  }
 
-  const parts = noParens.split(/[\/\-–—:|;]/);
+  // Handle unparenthesized leading or trailing acronyms ONLY alongside a multi-word title
+  // (e.g. "CAJMTCS - Central Asian Journal...", "CAJMTCS Central Asian Journal...", "Central Asian Journal..., CAJMTCS")
+  const leadAcr = noParens.match(/^([A-Z][A-Z0-9.\-]{2,15})(?:[\s,:;|–—\-\/]+)(.{10,})$/);
+  if (leadAcr && isLikelyAcronymToken(leadAcr[1])) {
+    const restNorm = normalizePredatoryText(leadAcr[2]);
+    if (restNorm.length >= 10 && restNorm.includes(' ') && !PREDATORY_ACRONYM_STOPWORDS.has(restNorm)) {
+      addAcronymVariant(res, leadAcr[1]);
+      addPredatoryVariant(res, restNorm);
+    }
+  }
+  const trailAcr = noParens.match(/^(.{10,}?)(?:[\s,:;|–—\-\/]+)([A-Z][A-Z0-9.\-]{2,15})$/);
+  if (trailAcr && isLikelyAcronymToken(trailAcr[2])) {
+    const restNorm = normalizePredatoryText(trailAcr[1]);
+    if (restNorm.length >= 10 && restNorm.includes(' ') && !PREDATORY_ACRONYM_STOPWORDS.has(restNorm)) {
+      addAcronymVariant(res, trailAcr[2]);
+      addPredatoryVariant(res, restNorm);
+    }
+  }
+
+  // Split bilingual/multi-part titles on major delimiters
+  const parts = noParens.split(/(?:\s+[-–—]\s+|[\/–—:|;])/);
   for (let p of parts) {
-    p = p.replace(/,\s*[A-Z0-9]{2,}\s*$/, '').trim();
+    const rawPart = p.trim();
+    if (!rawPart) continue;
+    if (isLikelyAcronymToken(rawPart)) {
+      addAcronymVariant(res, rawPart);
+      continue;
+    }
+    const commaAcr = rawPart.match(/^(.{10,}),\s*([A-Z][A-Z0-9.\-]{2,15})\s*$/);
+    if (commaAcr && isLikelyAcronymToken(commaAcr[2])) {
+      addAcronymVariant(res, commaAcr[2]);
+      p = commaAcr[1].trim();
+    } else {
+      p = rawPart.replace(/,\s*[A-Z0-9]{2,}\s*$/, '').trim();
+    }
     const pNorm = normalizePredatoryText(p);
-    if (pNorm && pNorm.length >= 4) {
+    if (pNorm && pNorm.length >= 4 && !PREDATORY_ACRONYM_STOPWORDS.has(pNorm)) {
       addPredatoryVariant(res, pNorm);
     }
   }
@@ -106,11 +227,10 @@ function buildNormVariantSet(arr) {
   for (let i = 0; i < arr.length; i++) {
     const raw = typeof arr[i] === 'string' ? arr[i] : (arr[i] && (arr[i].name || arr[i][0]) || '');
     if (!raw || typeof raw !== 'string') continue;
-    const norm = normalizePredatoryText(raw);
-    if (norm.length >= 3) addPredatoryVariant(s, norm);
-    const noParens = raw.replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '');
-    const noParensNorm = normalizePredatoryText(noParens);
-    if (noParensNorm.length >= 4) addPredatoryVariant(s, noParensNorm);
+    const vars = getCleanPredatoryVariants(raw);
+    for (let j = 0; j < vars.length; j++) {
+      if (vars[j].length >= 3) s.add(vars[j]);
+    }
   }
   return s;
 }
@@ -135,14 +255,9 @@ function getLiveOverridesIndex() {
 
 function isDeletedInSet(name, delSet) {
   if (!delSet || delSet.size === 0 || !name) return false;
-  const cand = new Set();
-  const norm = normalizePredatoryText(name);
-  if (norm.length >= 3) addPredatoryVariant(cand, norm);
-  const noParens = String(name).replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '');
-  const np = normalizePredatoryText(noParens);
-  if (np.length >= 4) addPredatoryVariant(cand, np);
-  for (const v of cand) {
-    if (delSet.has(v)) return true;
+  const vars = getCleanPredatoryVariants(String(name));
+  for (let i = 0; i < vars.length; i++) {
+    if (delSet.has(vars[i])) return true;
   }
   return false;
 }
@@ -163,11 +278,10 @@ function getExemptPredatorySet() {
   const addItem = raw => {
     if (!raw || typeof raw !== 'string') return;
     if (ovrIdx && isDeletedInSet(raw, ovrIdx.delExempt)) return;
-    const norm = normalizePredatoryText(raw);
-    if (norm.length >= 3) addPredatoryVariant(set, norm);
-    const noParens = raw.replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '');
-    const noParensNorm = normalizePredatoryText(noParens);
-    if (noParensNorm.length >= 4) addPredatoryVariant(set, noParensNorm);
+    const vars = getCleanPredatoryVariants(raw);
+    for (let i = 0; i < vars.length; i++) {
+      if (vars[i].length >= 3) set.add(vars[i]);
+    }
   };
   for (let i = 0; i < list.length; i++) {
     const raw = typeof list[i] === 'string' ? list[i] : (list[i] && (list[i].name || list[i][0]) || '');
@@ -194,12 +308,49 @@ function isExemptPredatoryEntry(query) {
   return qVariants.some(qv => exemptSet.has(qv));
 }
 
-function findInNameArray(arr, qVariants) {
+const _arrayIndexCache = new WeakMap();
+
+function getVariantIndexForArray(arr, getName) {
   if (!Array.isArray(arr) || arr.length === 0) return null;
-  return arr.find(name => {
+  const cached = _arrayIndexCache.get(arr);
+  if (cached && cached.len === arr.length) return cached.map;
+  const map = new Map();
+  for (let i = 0; i < arr.length; i++) {
+    const item = arr[i];
+    const name = getName(item);
+    if (!name || typeof name !== 'string') continue;
     const vars = getCleanPredatoryVariants(name);
-    return qVariants.some(qv => vars.includes(qv));
-  }) || null;
+    for (let j = 0; j < vars.length; j++) {
+      const v = vars[j];
+      if (v.length < 3) continue;
+      let bucket = map.get(v);
+      if (!bucket) {
+        bucket = [];
+        map.set(v, bucket);
+      }
+      bucket.push(item);
+    }
+  }
+  _arrayIndexCache.set(arr, { len: arr.length, map });
+  return map;
+}
+
+function findInIndexedArray(arr, getName, qVariants, acceptFn) {
+  const map = getVariantIndexForArray(arr, getName);
+  if (!map) return null;
+  for (let i = 0; i < qVariants.length; i++) {
+    const bucket = map.get(qVariants[i]);
+    if (!bucket) continue;
+    for (let j = 0; j < bucket.length; j++) {
+      const item = bucket[j];
+      if (!acceptFn || acceptFn(item)) return item;
+    }
+  }
+  return null;
+}
+
+function findInNameArray(arr, qVariants) {
+  return findInIndexedArray(arr, name => (typeof name === 'string' ? name : ''), qVariants);
 }
 
 function checkPredatoryStatus(query) {
@@ -263,15 +414,18 @@ function checkPredatoryStatus(query) {
       if (hasCustomJournals && hasCustomPublishers) break;
     }
 
-    let customFound = customList.find(c => {
-      const cName = typeof c === 'string' ? c : (c.name || c[0] || '');
-      const sName = String((c && (c.sourceName || c[1])) || '').toLowerCase();
-      const sUrl = String((c && (c.sourceUrl || c.url || c[2])) || '').toLowerCase();
-      const isPub = sUrl.includes('/publishers') || sName.includes('predatory publishers') || sName.includes('دور النشر');
-      if (ovrIdx && isDeletedInSet(cName, isPub ? ovrIdx.delPredP : ovrIdx.delPredJ)) return false;
-      const cVariants = getCleanPredatoryVariants(cName);
-      return qVariants.some(qv => cVariants.includes(qv));
-    });
+    let customFound = findInIndexedArray(
+      customList,
+      c => (typeof c === 'string' ? c : (c.name || c[0] || '')),
+      qVariants,
+      c => {
+        const cName = typeof c === 'string' ? c : (c.name || c[0] || '');
+        const sName = String((c && (c.sourceName || c[1])) || '').toLowerCase();
+        const sUrl = String((c && (c.sourceUrl || c.url || c[2])) || '').toLowerCase();
+        const isPub = sUrl.includes('/publishers') || sName.includes('predatory publishers') || sName.includes('دور النشر');
+        return !(ovrIdx && isDeletedInSet(cName, isPub ? ovrIdx.delPredP : ovrIdx.delPredJ));
+      }
+    );
     if (customFound) {
       const name = typeof customFound === 'string' ? customFound : (customFound.name || customFound[0]);
       const sourceName = customFound.sourceName || customFound[1] || "";
@@ -287,11 +441,12 @@ function checkPredatoryStatus(query) {
   }
 
   if (!hasCustomJournals && typeof PREDATORY2_JOURNALS !== 'undefined' && Array.isArray(PREDATORY2_JOURNALS) && PREDATORY2_JOURNALS.length > 0) {
-    let backupJournal = PREDATORY2_JOURNALS.find(name => {
-      if (ovrIdx && isDeletedInSet(name, ovrIdx.delPredJ)) return false;
-      const bVars = getCleanPredatoryVariants(name);
-      return qVariants.some(qv => bVars.includes(qv));
-    });
+    let backupJournal = findInIndexedArray(
+      PREDATORY2_JOURNALS,
+      name => name,
+      qVariants,
+      name => !(ovrIdx && isDeletedInSet(name, ovrIdx.delPredJ))
+    );
     if (backupJournal) {
       return {
         isPredatory: true,
@@ -304,11 +459,12 @@ function checkPredatoryStatus(query) {
   }
 
   if (!hasCustomPublishers && typeof PREDATORY2_PUBLISHERS !== 'undefined' && Array.isArray(PREDATORY2_PUBLISHERS) && PREDATORY2_PUBLISHERS.length > 0) {
-    let backupPublisher = PREDATORY2_PUBLISHERS.find(name => {
-      if (ovrIdx && isDeletedInSet(name, ovrIdx.delPredP)) return false;
-      const bVars = getCleanPredatoryVariants(name);
-      return qVariants.some(qv => bVars.includes(qv));
-    });
+    let backupPublisher = findInIndexedArray(
+      PREDATORY2_PUBLISHERS,
+      name => name,
+      qVariants,
+      name => !(ovrIdx && isDeletedInSet(name, ovrIdx.delPredP))
+    );
     if (backupPublisher) {
       return {
         isPredatory: true,
@@ -321,15 +477,18 @@ function checkPredatoryStatus(query) {
   }
 
   if (typeof PREDATORY_MASTER_ENTRIES !== 'undefined' && Array.isArray(PREDATORY_MASTER_ENTRIES) && PREDATORY_MASTER_ENTRIES.length > 0) {
-    let found = PREDATORY_MASTER_ENTRIES.find(entry => {
-      if (ovrIdx) {
+    let found = findInIndexedArray(
+      PREDATORY_MASTER_ENTRIES,
+      entry => (Array.isArray(entry) ? entry[0] : ''),
+      qVariants,
+      entry => {
+        if (!ovrIdx) return true;
         if (entry[1] === 3 && isDeletedInSet(entry[0], ovrIdx.delMohesr)) return false;
         if (entry[1] === 4 && isDeletedInSet(entry[0], ovrIdx.delBeallP)) return false;
         if (entry[1] === 5 && isDeletedInSet(entry[0], ovrIdx.delBeallJ)) return false;
+        return true;
       }
-      const eVars = getCleanPredatoryVariants(entry[0]);
-      return qVariants.some(qv => eVars.includes(qv));
-    });
+    );
 
     if (found) {
       const src = PREDATORY_VERIFICATION_SOURCES.find(s => s.id === found[1]) || PREDATORY_VERIFICATION_SOURCES[2];
