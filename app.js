@@ -521,7 +521,7 @@
             <td style="border:1px solid #334155;padding:7px;font-weight:bold;">${l(a)}</td>
           </tr>
           <tr>
-            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">دار النشر / المؤسسة</th>
+            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">دار النشر </th>
             <td style="border:1px solid #334155;padding:7px;">${l(p)}</td>
           </tr>
           <tr>
