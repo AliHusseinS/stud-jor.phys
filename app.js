@@ -502,7 +502,7 @@
         <div style="font-size:11px;text-align:left;line-height:1.7;" dir="ltr">
           <div><strong>Report ID:</strong> ${l(e.id)}</div>
           <div><strong>Date:</strong> ${l(n)}</div>
-          <div><strong>Portal:</strong> jor.physplan.com</div>
+          <div><strong>Website:</strong> jor.physplan.com</div>
         </div>
       </div>
 
