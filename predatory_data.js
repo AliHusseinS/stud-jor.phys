@@ -95,31 +95,91 @@ function getCleanPredatoryVariants(text) {
 
 let _cachedExemptListRef = null;
 let _cachedExemptListLen = -1;
+let _cachedExemptOvrVer = -1;
 let _cachedExemptSet = null;
+let _cachedOvrVer = -1;
+let _cachedOvrIndex = null;
+
+function buildNormVariantSet(arr) {
+  const s = new Set();
+  if (!Array.isArray(arr)) return s;
+  for (let i = 0; i < arr.length; i++) {
+    const raw = typeof arr[i] === 'string' ? arr[i] : (arr[i] && (arr[i].name || arr[i][0]) || '');
+    if (!raw || typeof raw !== 'string') continue;
+    const norm = normalizePredatoryText(raw);
+    if (norm.length >= 3) addPredatoryVariant(s, norm);
+    const noParens = raw.replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '');
+    const noParensNorm = normalizePredatoryText(noParens);
+    if (noParensNorm.length >= 4) addPredatoryVariant(s, noParensNorm);
+  }
+  return s;
+}
+
+function getLiveOverridesIndex() {
+  const ovr = (typeof window !== 'undefined' && window.UOK_LIST_OVERRIDES) || null;
+  const ver = (typeof window !== 'undefined' && Number(window.UOK_OVERRIDES_VERSION || 0)) || 0;
+  if (!ovr) return null;
+  if (_cachedOvrIndex && _cachedOvrVer === ver) return _cachedOvrIndex;
+  _cachedOvrVer = ver;
+  _cachedOvrIndex = {
+    raw: ovr,
+    delMohesr: buildNormVariantSet(ovr.mohesr?.deleted),
+    delPredJ: buildNormVariantSet(ovr.predatory?.deletedJournals),
+    delPredP: buildNormVariantSet(ovr.predatory?.deletedPublishers),
+    delBeallJ: buildNormVariantSet(ovr.beall?.deletedJournals),
+    delBeallP: buildNormVariantSet(ovr.beall?.deletedPublishers),
+    delExempt: buildNormVariantSet(ovr.exempt?.deleted)
+  };
+  return _cachedOvrIndex;
+}
+
+function isDeletedInSet(name, delSet) {
+  if (!delSet || delSet.size === 0 || !name) return false;
+  const cand = new Set();
+  const norm = normalizePredatoryText(name);
+  if (norm.length >= 3) addPredatoryVariant(cand, norm);
+  const noParens = String(name).replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '');
+  const np = normalizePredatoryText(noParens);
+  if (np.length >= 4) addPredatoryVariant(cand, np);
+  for (const v of cand) {
+    if (delSet.has(v)) return true;
+  }
+  return false;
+}
 
 function getExemptPredatorySet() {
-  let list = null;
+  let list = [];
   if (typeof EXEMPT_JOURNALS_AND_PUBLISHERS !== 'undefined' && Array.isArray(EXEMPT_JOURNALS_AND_PUBLISHERS)) {
     list = EXEMPT_JOURNALS_AND_PUBLISHERS;
   } else if (typeof window !== 'undefined' && Array.isArray(window.EXEMPT_JOURNALS_AND_PUBLISHERS)) {
     list = window.EXEMPT_JOURNALS_AND_PUBLISHERS;
   }
-  if (!list || list.length === 0) return null;
-  if (_cachedExemptSet && _cachedExemptListRef === list && _cachedExemptListLen === list.length) {
+  const ovrVer = (typeof window !== 'undefined' && Number(window.UOK_OVERRIDES_VERSION || 0)) || 0;
+  if (_cachedExemptSet && _cachedExemptListRef === list && _cachedExemptListLen === list.length && _cachedExemptOvrVer === ovrVer) {
     return _cachedExemptSet;
   }
+  const ovrIdx = getLiveOverridesIndex();
   const set = new Set();
-  for (let i = 0; i < list.length; i++) {
-    const raw = typeof list[i] === 'string' ? list[i] : (list[i] && (list[i].name || list[i][0]) || '');
-    if (!raw || typeof raw !== 'string') continue;
+  const addItem = raw => {
+    if (!raw || typeof raw !== 'string') return;
+    if (ovrIdx && isDeletedInSet(raw, ovrIdx.delExempt)) return;
     const norm = normalizePredatoryText(raw);
     if (norm.length >= 3) addPredatoryVariant(set, norm);
     const noParens = raw.replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '');
     const noParensNorm = normalizePredatoryText(noParens);
     if (noParensNorm.length >= 4) addPredatoryVariant(set, noParensNorm);
+  };
+  for (let i = 0; i < list.length; i++) {
+    const raw = typeof list[i] === 'string' ? list[i] : (list[i] && (list[i].name || list[i][0]) || '');
+    addItem(raw);
+  }
+  const extraExempt = ovrIdx?.raw?.exempt?.added;
+  if (Array.isArray(extraExempt)) {
+    for (let i = 0; i < extraExempt.length; i++) addItem(extraExempt[i]);
   }
   _cachedExemptListRef = list;
   _cachedExemptListLen = list.length;
+  _cachedExemptOvrVer = ovrVer;
   _cachedExemptSet = set;
   return set;
 }
@@ -134,6 +194,14 @@ function isExemptPredatoryEntry(query) {
   return qVariants.some(qv => exemptSet.has(qv));
 }
 
+function findInNameArray(arr, qVariants) {
+  if (!Array.isArray(arr) || arr.length === 0) return null;
+  return arr.find(name => {
+    const vars = getCleanPredatoryVariants(name);
+    return qVariants.some(qv => vars.includes(qv));
+  }) || null;
+}
+
 function checkPredatoryStatus(query) {
   if (!query || typeof query !== 'string') return null;
   const qNorm = normalizePredatoryText(query);
@@ -143,6 +211,31 @@ function checkPredatoryStatus(query) {
   const exemptSet = getExemptPredatorySet();
   if (exemptSet && qVariants.some(qv => exemptSet.has(qv))) {
     return null;
+  }
+
+  const ovrIdx = getLiveOverridesIndex();
+  if (ovrIdx && ovrIdx.raw) {
+    const rawOvr = ovrIdx.raw;
+    const hitMohesr = findInNameArray(rawOvr.mohesr?.added, qVariants);
+    if (hitMohesr) {
+      return { isPredatory: true, name: hitMohesr, sourceName: PREDATORY_VERIFICATION_SOURCES[2].name, sourceUrl: PREDATORY_VERIFICATION_SOURCES[2].url, matchType: 'قوائم وزارة التعليم العالي ' };
+    }
+    const hitPredJ = findInNameArray(rawOvr.predatory?.addedJournals, qVariants);
+    if (hitPredJ) {
+      return { isPredatory: true, name: hitPredJ, sourceName: 'قائمة المجلات المفترسة المحدثة (Predatory Journals)', sourceUrl: 'https://www.predatoryjournals.org/the-list/journals', matchType: 'قوائم محدثة ' };
+    }
+    const hitPredP = findInNameArray(rawOvr.predatory?.addedPublishers, qVariants);
+    if (hitPredP) {
+      return { isPredatory: true, name: hitPredP, sourceName: 'قائمة دور النشر المفترسة المحدثة (Predatory Publishers)', sourceUrl: 'https://www.predatoryjournals.org/the-list/publishers', matchType: 'قوائم محدثة ' };
+    }
+    const hitBeallP = findInNameArray(rawOvr.beall?.addedPublishers, qVariants);
+    if (hitBeallP) {
+      return { isPredatory: true, name: hitBeallP, sourceName: PREDATORY_VERIFICATION_SOURCES[3].name, sourceUrl: PREDATORY_VERIFICATION_SOURCES[3].url, matchType: 'قوائم محدثة ' };
+    }
+    const hitBeallJ = findInNameArray(rawOvr.beall?.addedJournals, qVariants);
+    if (hitBeallJ) {
+      return { isPredatory: true, name: hitBeallJ, sourceName: PREDATORY_VERIFICATION_SOURCES[4].name, sourceUrl: PREDATORY_VERIFICATION_SOURCES[4].url, matchType: 'قوائم محدثة ' };
+    }
   }
 
   let customList = [];
@@ -172,6 +265,10 @@ function checkPredatoryStatus(query) {
 
     let customFound = customList.find(c => {
       const cName = typeof c === 'string' ? c : (c.name || c[0] || '');
+      const sName = String((c && (c.sourceName || c[1])) || '').toLowerCase();
+      const sUrl = String((c && (c.sourceUrl || c.url || c[2])) || '').toLowerCase();
+      const isPub = sUrl.includes('/publishers') || sName.includes('predatory publishers') || sName.includes('دور النشر');
+      if (ovrIdx && isDeletedInSet(cName, isPub ? ovrIdx.delPredP : ovrIdx.delPredJ)) return false;
       const cVariants = getCleanPredatoryVariants(cName);
       return qVariants.some(qv => cVariants.includes(qv));
     });
@@ -191,6 +288,7 @@ function checkPredatoryStatus(query) {
 
   if (!hasCustomJournals && typeof PREDATORY2_JOURNALS !== 'undefined' && Array.isArray(PREDATORY2_JOURNALS) && PREDATORY2_JOURNALS.length > 0) {
     let backupJournal = PREDATORY2_JOURNALS.find(name => {
+      if (ovrIdx && isDeletedInSet(name, ovrIdx.delPredJ)) return false;
       const bVars = getCleanPredatoryVariants(name);
       return qVariants.some(qv => bVars.includes(qv));
     });
@@ -207,6 +305,7 @@ function checkPredatoryStatus(query) {
 
   if (!hasCustomPublishers && typeof PREDATORY2_PUBLISHERS !== 'undefined' && Array.isArray(PREDATORY2_PUBLISHERS) && PREDATORY2_PUBLISHERS.length > 0) {
     let backupPublisher = PREDATORY2_PUBLISHERS.find(name => {
+      if (ovrIdx && isDeletedInSet(name, ovrIdx.delPredP)) return false;
       const bVars = getCleanPredatoryVariants(name);
       return qVariants.some(qv => bVars.includes(qv));
     });
@@ -223,6 +322,11 @@ function checkPredatoryStatus(query) {
 
   if (typeof PREDATORY_MASTER_ENTRIES !== 'undefined' && Array.isArray(PREDATORY_MASTER_ENTRIES) && PREDATORY_MASTER_ENTRIES.length > 0) {
     let found = PREDATORY_MASTER_ENTRIES.find(entry => {
+      if (ovrIdx) {
+        if (entry[1] === 3 && isDeletedInSet(entry[0], ovrIdx.delMohesr)) return false;
+        if (entry[1] === 4 && isDeletedInSet(entry[0], ovrIdx.delBeallP)) return false;
+        if (entry[1] === 5 && isDeletedInSet(entry[0], ovrIdx.delBeallJ)) return false;
+      }
       const eVars = getCleanPredatoryVariants(entry[0]);
       return qVariants.some(qv => eVars.includes(qv));
     });
