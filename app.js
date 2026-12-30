@@ -434,7 +434,7 @@
               </div>
             `}).join("")}
         </div>
-      `;return}const r=s;if(r.length===0){t.classList.add("hidden"),t.innerHTML="";return}const n=e.mode==="publisher"?`المجلات المفهرسة لدار النشر "${e.query}" في سكوباس (${r.length} مجلة)`:`نتائج مطابقة أخرى في سكوباس (${r.length} مجلة - اضغط على أي مجلة لفحصها بالتفصيل)`;t.classList.remove("hidden"),t.innerHTML=`
+      `;return}const r=s;if(r.length===0){t.classList.add("hidden"),t.innerHTML="";return}const n=e.mode==="publisher"?`المجلات المفهرسة لدار النشر "${e.query}" في سكوباس (${r.length} مجلة)`:`نتائج مطابقة أخرى في سكوباس (${r.length} مجلة - اضغط على أي مجلة لفحصها )`;t.classList.remove("hidden"),t.innerHTML=`
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-700 border border-primary-200 flex items-center justify-center">
