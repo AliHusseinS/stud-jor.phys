@@ -166,14 +166,11 @@
             </td>
           </tr>
         `}).join("")):i.classList.add("hidden")}function $e(e,t){if(t?.iasjMatch)return!0;const s=String(e||"").trim();if(!s)return!1;const i=s.toLowerCase();if(/\b(iraq|iraqi|baghdad|kufa|basrah|basra|mosul|mustansiriyah|babylon|qadisiyah|anbar|tikrit|karbala|kerbala|diyala|wasit|wassit|misan|muthanna|thi-?qar|kirkuk|duhok|erbil|salahaddin|sulaimani|najaf|nahrain)\b/i.test(i)||/(العراق|العراقية|بغداد|الكوفة|البصرة|الموصل|المستنصرية|بابل|القادسية|الانبار|الأنبار|تكريت|كربلاء|ديالى|واسط|ميسان|المثنى|ذي قار|كركوك|دهوك|أربيل|اربيل|صلاح الدين|السليمانية|النجف|النهرين|وزارة التعليم العالي)/.test(s))return!0;if(typeof IASJ_MASTER_JOURNALS<"u"&&Array.isArray(IASJ_MASTER_JOURNALS)){const r=typeof normalizeArabicText=="function"?normalizeArabicText:(o=>String(o||"").trim().toLowerCase()),n=r(s);if(n.length>=4)return IASJ_MASTER_JOURNALS.some(o=>{const a=String(o.ar||"").split(" - "),p=String(o.en||"").split(" - "),d=a.length>1?r(a[a.length-1]):"",x=p.length>1?r(p[p.length-1]):"";return d&&d===n||x&&x===n})}return!1}function Ae(e){const t=document.getElementById("biblio-details-card"),s=e.primary,i=e.externalMeta,r=e.iasjDetails,n=e.mode==="publisher",o=!!e.predatoryPublisher?.isPredatory;if(n){const f=e.matches?.[0]?.publisher||e.publisherSummary?.query||e.query||"غير متوفر",S=$e(f,e)?"محلي":"عالمي",u=e.publisherSummary;t.innerHTML=`
-        <div class="flex items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center shrink-0">
-              <i class="fa-solid fa-id-card"></i>
-            </div>
-            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">معلومات تفصيلية</h3>
+        <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+          <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center">
+            <i class="fa-solid fa-id-card"></i>
           </div>
-          <button type="button" data-action="open-report" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-primary-50 text-primary-900 border border-slate-200 hover:border-primary-300 text-[11px] sm:text-xs font-bold transition active:scale-95 cursor-pointer shrink-0"><i class="fa-regular fa-flag text-[11px] text-primary-700"></i><span>إبلاغ عن مشكلة</span></button>
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">معلومات تفصيلية</h3>
         </div>
 
         <dl class="divide-y divide-slate-100 text-xs sm:text-sm">
@@ -200,14 +197,11 @@
           `:""}
         </dl>
       `;return}const a=s?.title||r?.title||i?.title||e.iasjMatch?.journal?.ar||e.query,p=s?.publisher||i?.publisher||r?.institution||"غير متوفر",d=s?.issn||r?.printIssn||i?.issns?.[0]||"-",x=s?.eIssn||r?.eIssn||i?.issns?.[1]||"-",v=!!(s||i||r||e.iasjMatch),m=s?ae(s.aggregationType):e.iasjMatch?"مجلة محلية":v?ae(i?.type):"غير متوفر",w=s?s.openAccess?"نعم (Open Access)":"Subscription & Open Access":"غير محدد";t.innerHTML=`
-      <div class="flex items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center shrink-0">
-            <i class="fa-solid fa-id-card"></i>
-          </div>
-          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">معلومات تفصيلية</h3>
+      <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+        <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center">
+          <i class="fa-solid fa-id-card"></i>
         </div>
-        <button type="button" data-action="open-report" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-primary-50 text-primary-900 border border-slate-200 hover:border-primary-300 text-[11px] sm:text-xs font-bold transition active:scale-95 cursor-pointer shrink-0"><i class="fa-regular fa-flag text-[11px] text-primary-700"></i><span>إبلاغ عن مشكلة</span></button>
+        <h3 class="text-sm sm:text-base font-extrabold text-slate-900">معلومات تفصيلية</h3>
       </div>
 
       <dl class="divide-y divide-slate-100 text-xs sm:text-sm">
@@ -250,6 +244,7 @@
         <div>
           <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${l(a)}</h3>
         </div>
+        <button type="button" data-action="open-report" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-primary-50 text-primary-900 border border-slate-200 hover:border-primary-300 text-[11px] sm:text-xs font-bold transition active:scale-95 cursor-pointer shrink-0"><i class="fa-regular fa-flag text-[11px] text-primary-700"></i><span>إبلاغ عن مشكلة</span></button>
       </div>
 
       <div class="flex flex-col items-center justify-center py-2 space-y-4">
