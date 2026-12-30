@@ -498,7 +498,7 @@
           <div style="font-weight:900;font-size:14px;">جامعة الكوفة - كلية التخطيط العمراني</div>
           <div style="font-weight:700;">منصة فضاء الباحث العراقي</div>
         </div>
-        <img src="logo.png" alt="Logo" style="width:70px;height:70px;object-fit:contain;">
+        <img src="logo.png?v=20261230e" alt="Logo" style="width:70px;height:70px;object-fit:contain;">
         <div style="font-size:11px;text-align:left;line-height:1.7;" dir="ltr">
           <div><strong>Report ID:</strong> ${l(e.id)}</div>
           <div><strong>Date:</strong> ${l(n)}</div>
@@ -515,6 +515,26 @@
 
       <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;">
         <tbody>
+          ${o?`
+          <tr>
+            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;width:30%;text-align:right;">دار النشر</th>
+            <td style="border:1px solid #334155;padding:7px;font-weight:bold;">${l(p)}</td>
+          </tr>
+          <tr>
+            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">تصنيف دار النشر</th>
+            <td style="border:1px solid #334155;padding:7px;">عالمي</td>
+          </tr>
+          <tr>
+            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">حالة التغطية في Scopus</th>
+            <td style="border:1px solid #334155;padding:7px;font-weight:bold;">${e.publisherSummary&&e.publisherSummary.activeCount>0?`ضمن تصنيف سكوباس (${l(e.publisherSummary.sampleCount)} مجلة مفهرسة)`:e.publisherSummary&&e.publisherSummary.sampleCount>0?"تغطية متوقفة في سكوباس":e.scopusAuthBlocked||e.upstreamUnavailable?"تعذر التحقق من سكوباس حالياً":"غير مفهرس في سكوباس"}</td>
+          </tr>
+          <tr>
+            <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">توزيع الأرباع في Scopus</th>
+            <td style="border:1px solid #334155;padding:7px;" dir="ltr">
+              ${e.publisherSummary&&e.publisherSummary.sampleCount>0?`<strong>Q1:</strong> ${l(e.publisherSummary.quartiles?.Q1||0)} &nbsp;|&nbsp; <strong>Q2:</strong> ${l(e.publisherSummary.quartiles?.Q2||0)} &nbsp;|&nbsp; <strong>Q3:</strong> ${l(e.publisherSummary.quartiles?.Q3||0)} &nbsp;|&nbsp; <strong>Q4:</strong> ${l(e.publisherSummary.quartiles?.Q4||0)}`:"-"}
+            </td>
+          </tr>
+          `:`
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;width:30%;text-align:right;">اسم المجلة</th>
             <td style="border:1px solid #334155;padding:7px;font-weight:bold;">${l(a)}</td>
@@ -541,6 +561,7 @@
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">هل المجلة محلية ؟</th>
             <td style="border:1px solid #334155;padding:7px;">${r?`معتمدة ضمن المجلات المحلية (#${l(r.id)}) - ${l(r.ar)}`:"ليست ضمن المجلات المحلية "}</td>
           </tr>
+          `}
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">${o?"هل دار النشر معتمد ؟":"هل المجلة معتمدة ؟"}</th>
             <td style="border:1px solid #334155;padding:7px;font-weight:bold;">
