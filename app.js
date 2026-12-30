@@ -508,8 +508,8 @@
 
       <h2 style="text-align:center;font-size:16px;font-weight:900;margin:0 0 14px 0;">نتيجة الفحص</h2>
 
-      <div style="border:2px solid #082f49;border-radius:10px;padding:12px 14px;margin-bottom:16px;background:#f8fafc;">
-        <div style="font-size:13px;font-weight:900;margin-bottom:4px;">النتيجة : ${l(w)}</div>
+      <div style="border:2px solid #082f49;border-radius:10px;padding:12px 14px;margin-bottom:16px;background:#f8fafc;text-align:center;">
+        <div style="font-size:13px;font-weight:900;${t.description?"margin-bottom:4px;":""}">${l(w)}</div>
         ${t.description?`<div style="font-size:12px;line-height:1.7;">${l(t.description)}</div>`:""}
       </div>
 
