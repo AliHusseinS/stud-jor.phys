@@ -123,7 +123,21 @@ function checkPredatoryStatus(query) {
     }
   } catch (e) {}
 
+  let hasCustomJournals = false;
+  let hasCustomPublishers = false;
   if (Array.isArray(customList) && customList.length > 0) {
+    for (let i = 0; i < customList.length; i++) {
+      const c = customList[i];
+      const sName = String((c && (c.sourceName || c[1])) || '').toLowerCase();
+      const sUrl = String((c && (c.sourceUrl || c.url || c[2])) || '').toLowerCase();
+      if (sUrl.includes('/publishers') || sName.includes('predatory publishers') || sName.includes('دور النشر')) {
+        hasCustomPublishers = true;
+      } else {
+        hasCustomJournals = true;
+      }
+      if (hasCustomJournals && hasCustomPublishers) break;
+    }
+
     let customFound = customList.find(c => {
       const cName = typeof c === 'string' ? c : (c.name || c[0] || '');
       const cVariants = getCleanPredatoryVariants(cName);
@@ -138,6 +152,38 @@ function checkPredatoryStatus(query) {
         name: name,
         sourceName: sourceName,
         sourceUrl: sourceUrl,
+        matchType: 'قوائم محدثة '
+      };
+    }
+  }
+
+  if (!hasCustomJournals && typeof PREDATORY2_JOURNALS !== 'undefined' && Array.isArray(PREDATORY2_JOURNALS) && PREDATORY2_JOURNALS.length > 0) {
+    let backupJournal = PREDATORY2_JOURNALS.find(name => {
+      const bVars = getCleanPredatoryVariants(name);
+      return qVariants.some(qv => bVars.includes(qv));
+    });
+    if (backupJournal) {
+      return {
+        isPredatory: true,
+        name: backupJournal,
+        sourceName: 'قائمة المجلات المفترسة المحدثة (Predatory Journals)',
+        sourceUrl: 'https://www.predatoryjournals.org/the-list/journals',
+        matchType: 'قوائم محدثة '
+      };
+    }
+  }
+
+  if (!hasCustomPublishers && typeof PREDATORY2_PUBLISHERS !== 'undefined' && Array.isArray(PREDATORY2_PUBLISHERS) && PREDATORY2_PUBLISHERS.length > 0) {
+    let backupPublisher = PREDATORY2_PUBLISHERS.find(name => {
+      const bVars = getCleanPredatoryVariants(name);
+      return qVariants.some(qv => bVars.includes(qv));
+    });
+    if (backupPublisher) {
+      return {
+        isPredatory: true,
+        name: backupPublisher,
+        sourceName: 'قائمة دور النشر المفترسة المحدثة (Predatory Publishers)',
+        sourceUrl: 'https://www.predatoryjournals.org/the-list/publishers',
         matchType: 'قوائم محدثة '
       };
     }

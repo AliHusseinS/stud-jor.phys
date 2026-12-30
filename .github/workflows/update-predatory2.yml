@@ -1,0 +1,39 @@
+name: Auto Backup Predatory Catalog (predatory2_data.js)
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-predatory2:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Sync latest Predatory backup from Cloudflare Worker
+        run: python scripts/update_predatory2.py
+
+      - name: Validate JS syntax
+        run: node --check predatory2_data.js
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet predatory2_data.js; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add predatory2_data.js
+          git commit -m "Auto-update predatory2_data.js backup from Google Sheets"
+          git push
