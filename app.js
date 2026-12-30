@@ -540,7 +540,7 @@
           </tr>
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">هل المجلة محلية ؟</th>
-            <td style="border:1px solid #334155;padding:7px;">${r?`معتمدة ضمن IASJ (#${l(r.id)}) - ${l(r.ar)}`:"ليست ضمن المجلات المحلية "}</td>
+            <td style="border:1px solid #334155;padding:7px;">${r?`معتمدة ضمن المجلات المحلية (#${l(r.id)}) - ${l(r.ar)}`:"ليست ضمن المجلات المحلية "}</td>
           </tr>
           <tr>
             <th style="border:1px solid #334155;padding:7px;background:#f1f5f9;text-align:right;">${o?"هل دار النشر معتمد ؟":"هل المجلة معتمدة ؟"}</th>
