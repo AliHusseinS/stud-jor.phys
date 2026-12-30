@@ -246,30 +246,34 @@
     </div>
   </div>
 
-  <div id="modal-hijacked" data-backdrop-close="close-hijacked" class="no-print fixed inset-0 z-50 flex items-center justify-center p-4 ssc-modal-backdrop hidden">
-    <div class="w-full max-w-2xl max-h-[88vh] overflow-y-auto custom-scroll bg-white border-2 border-primary-900 rounded-3xl p-5 sm:p-6 shadow-2xl relative text-right" dir="rtl">
-      <button type="button" data-action="close-hijacked" aria-label="إغلاق" class="absolute top-4 left-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center text-xs transition cursor-pointer">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-
-      <div class="flex items-center gap-3 pb-4 mb-4 border-b border-slate-200 pl-10">
-        <div class="w-10 h-10 rounded-xl bg-primary-900 text-white flex items-center justify-center shrink-0">
-          <i class="fa-solid fa-triangle-exclamation text-sm"></i>
-        </div>
-        <div>
-          <h3 class="text-sm sm:text-base font-extrabold text-primary-900">تنبيه: رُصدت نسخة مختطفة من هذه المجلة</h3>
-          <p class="text-[11px] sm:text-xs text-slate-600 font-semibold mt-0.5">توجد نسخة مزيفة تنتحل اسم المجلة برابط أو رقم معياري مختلف — يرجى التحقق من البيانات الأصلية أدناه قبل الإرسال.</p>
+  <div id="modal-hijacked" data-backdrop-close="close-hijacked" class="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 ssc-modal-backdrop hidden">
+    <div class="w-full sm:max-w-2xl max-h-[86dvh] sm:max-h-[85vh] flex flex-col bg-white border-t-2 sm:border-2 border-primary-900 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden text-right" dir="rtl">
+      <div class="shrink-0 px-4 sm:px-6 pt-3 sm:pt-5 pb-3.5 border-b border-slate-200 bg-white">
+        <div class="sm:hidden w-12 h-1.5 rounded-full bg-slate-300 mx-auto mb-3" aria-hidden="true"></div>
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary-900 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-triangle-exclamation text-sm"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm sm:text-base font-extrabold text-primary-900 leading-snug">تنبيه: رُصدت نسخة مختطفة من هذه المجلة</h3>
+              <p class="text-[11px] sm:text-xs text-slate-600 font-semibold mt-0.5 leading-relaxed">توجد نسخة مزيفة تنتحل اسم المجلة برابط أو ISSN مختلف — تحقّق من البيانات الأصلية أدناه قبل الإرسال.</p>
+            </div>
+          </div>
+          <button type="button" data-action="close-hijacked" aria-label="إغلاق" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 flex items-center justify-center text-sm shrink-0 transition cursor-pointer">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
         </div>
       </div>
 
-      <div id="hijacked-modal-body" class="space-y-4"></div>
+      <div id="hijacked-modal-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scroll p-4 sm:p-6 space-y-4"></div>
 
-      <div class="mt-5 pt-4 border-t border-slate-100 flex justify-end">
-        <button type="button" data-action="close-hijacked" class="px-5 py-2 rounded-xl bg-primary-900 hover:bg-primary-800 text-white text-xs font-bold transition cursor-pointer">إغلاق</button>
+      <div class="shrink-0 px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button type="button" data-action="close-hijacked" class="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-primary-900 hover:bg-primary-800 active:scale-[0.99] text-white text-sm sm:text-xs font-extrabold transition cursor-pointer">إغلاق</button>
       </div>
     </div>
   </div>
 
-  <script src="app.js?v=20261230g" defer></script>
+  <script src="app.js?v=20261230h" defer></script>
 </body>
 </html>

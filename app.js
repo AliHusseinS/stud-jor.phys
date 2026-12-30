@@ -630,4 +630,4 @@
           </div>
         </div>
       </div>
-    `).join(""),te("modal-hijacked",!0)}function te(e,t){const s=document.getElementById(e);s&&s.classList.toggle("hidden",!t)}})();
+    `).join(""),t.scrollTop=0,te("modal-hijacked",!0)}function te(e,t){const s=document.getElementById(e);s&&s.classList.toggle("hidden",!t);const i=document.getElementById("modal-about"),r=document.getElementById("modal-hijacked"),n=!!(i&&!i.classList.contains("hidden")||r&&!r.classList.contains("hidden"));document.body.classList.toggle("overflow-hidden",n)}})();
