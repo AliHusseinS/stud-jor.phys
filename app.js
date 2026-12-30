@@ -406,7 +406,6 @@
             </div>
             <div>
               <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${l(o)}</h3>
-              <p class="text-[11px] text-slate-500">  ً اضغط على المجلة  في شريط البحث لفحصها مباشرة</p>
             </div>
           </div>
         </div>
