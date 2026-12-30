@@ -3,7 +3,7 @@ name: Auto Update IASJ Journals
 on:
   schedule:
     - cron: '0 3 * * 0' # كل يوم أحد الساعة 03:00 UTC
-  workflow_dispatch:    # إمكانية التشغيل اليدوي في أي وقت من GitHub Actions
+  workflow_dispatch:    # 
 
 permissions:
   contents: write
