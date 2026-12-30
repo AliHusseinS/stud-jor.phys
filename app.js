@@ -398,7 +398,7 @@
           </div>
         </div>
       </div>
-    `}function Le(e){const t=document.getElementById("other-matches-card"),s=Array.isArray(e.matches)?e.matches:[],i=Array.isArray(e.didYouMean)?e.didYouMean:[];if(e.mode!=="publisher"&&(e.primary||e.iasjMatch||e.externalMeta)){t.classList.add("hidden"),t.innerHTML="";return}if(e.mode!=="publisher"&&i.length>0){const o=i.length===1?"هل تقصد هذه المجلة؟":`هل تقصد إحدى هذه المجلات؟ (${i.length} اقتراح)`;t.classList.remove("hidden"),t.innerHTML=`
+    `}function Le(e){const t=document.getElementById("other-matches-card"),s=Array.isArray(e.matches)?e.matches:[],i=Array.isArray(e.didYouMean)?e.didYouMean:[];if(e.mode!=="publisher"&&(e.primary||e.iasjMatch||e.externalMeta)){t.classList.add("hidden"),t.innerHTML="";return}if(e.mode!=="publisher"&&i.length>0){const o=i.length===1?"هل تقصد هذه المجلة؟":`هل تقصد إحدى هذه المجلات؟ (${i.length}  اقتراحات)`;t.classList.remove("hidden"),t.innerHTML=`
         <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl bg-primary-50 text-primary-800 border border-primary-200 flex items-center justify-center shrink-0">
