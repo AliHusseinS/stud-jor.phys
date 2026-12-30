@@ -506,7 +506,7 @@
         </div>
       </div>
 
-      <h2 style="text-align:center;font-size:16px;font-weight:900;margin:0 0 14px 0;">نتيجة الفحص</h2>
+      <h2 style="text-align:center;font-size:16px;font-weight:900;margin:0 0 14px 0;">نتيجة التدقيق</h2>
 
       <div style="border:2px solid #082f49;border-radius:10px;padding:12px 14px;margin-bottom:16px;background:#f8fafc;text-align:center;">
         <div style="font-size:13px;font-weight:900;${t.description?"margin-bottom:4px;":""}">${l(w)}</div>
