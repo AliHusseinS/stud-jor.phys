@@ -32,8 +32,10 @@ jobs:
             echo "No changes to commit."
             exit 0
           fi
+          VER=$(date -u +%Y%m%d%H%M)
+          sed -i -E "s/iasj_data\.js\?v=[^\"']+/iasj_data.js?v=${VER}/g" index.html
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add iasj_data.js
+          git add iasj_data.js index.html
           git commit -m "Auto-update iasj_data.js from IASJ portal"
           git push

@@ -32,8 +32,10 @@ jobs:
             echo "No changes to commit."
             exit 0
           fi
+          VER=$(date -u +%Y%m%d%H%M)
+          sed -i -E "s/predatory2_data\.js\?v=[^\"']+/predatory2_data.js?v=${VER}/g" index.html
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add predatory2_data.js
+          git add predatory2_data.js index.html
           git commit -m "Auto-update predatory2_data.js backup from Google Sheets"
           git push
