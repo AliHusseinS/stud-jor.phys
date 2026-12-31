@@ -2,7 +2,7 @@ name: Auto Update IASJ Journals
 
 on:
   schedule:
-    - cron: '0 3 * * 0' # كل يوم أحد الساعة 03:00 UTC
+    - cron: '0 3 * * *' # يومياً الساعة 03:00 UTC (06:00 صباحاً بتوقيت بغداد)
   workflow_dispatch:    # 
 
 permissions:
