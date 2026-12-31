@@ -62,7 +62,17 @@ const PREDATORY_ACRONYM_STOPWORDS = new Set([
   'central', 'western', 'eastern', 'northern', 'southern', 'global', 'world',
   'university', 'college', 'academy', 'academic', 'institute', 'society', 'foundation',
   'press', 'group', 'media', 'publishing', 'publisher', 'publishers', 'publication', 'publications',
-  'sci', 'med', 'eng', 'bio', 'law', 'art', 'soc', 'eco', 'phy', 'che', 'mat', 'agr', 'vet', 'int', 'res', 'rev', 'rep', 'pub', 'sys', 'app', 'tec'
+  'medicine', 'engineering', 'chemistry', 'biology', 'physics', 'mathematics', 'health',
+  'education', 'management', 'economics', 'technology', 'technologies', 'computer', 'computers',
+  'dentistry', 'pharmacy', 'nursing', 'surgery', 'agriculture', 'veterinary', 'psychology',
+  'sociology', 'history', 'philosophy', 'literature', 'linguistics', 'geography', 'geology',
+  'astronomy', 'architecture', 'environmental', 'biomedical', 'pharmaceutical', 'molecular',
+  'chemical', 'physical', 'mechanical', 'electrical', 'civil', 'industrial', 'materials',
+  'energy', 'water', 'earth', 'space', 'life', 'human', 'social', 'natural', 'pure', 'basic',
+  'advanced', 'american', 'european', 'asian', 'african', 'british', 'indian', 'chinese',
+  'iranian', 'iraqi', 'islamic', 'annals', 'bulletin', 'transactions', 'proceedings', 'archives',
+  'sci', 'med', 'eng', 'bio', 'law', 'art', 'arts', 'soc', 'eco', 'phy', 'che', 'mat', 'agr',
+  'vet', 'int', 'res', 'rev', 'rep', 'pub', 'sys', 'app', 'tec'
 ]);
 
 function singularizeAcademicWord(w) {
@@ -111,6 +121,26 @@ function addAcronymVariant(set, rawToken) {
   if (compact && compact.length >= 3 && !PREDATORY_ACRONYM_STOPWORDS.has(compact)) set.add(compact);
 }
 
+function isTitleInitialism(rawAcr, rawRest) {
+  const acr = String(rawAcr || '').replace(/[.\-]/g, '').toLowerCase();
+  if (acr.length < 4 || !/^[a-z]+$/.test(acr)) return false;
+  const words = normalizePredatoryText(rawRest).split(' ').filter(Boolean);
+  if (words.length < 3) return false;
+  const skip = new Set(['of', 'and', 'in', 'on', 'for', 'the', 'to', 'a', 'an', 'by', 'at', 'with', 'from']);
+  const sigInitials = words.filter(w => !skip.has(w)).map(w => w[0]);
+  const allInitials = words.map(w => w[0]);
+  const matchesSubseq = initials => {
+    let idx = 0;
+    for (let i = 0; i < initials.length && idx < acr.length; i++) {
+      if (initials[i] === acr[idx]) idx++;
+    }
+    return idx === acr.length;
+  };
+  if (sigInitials.length >= acr.length - 1 && matchesSubseq(sigInitials)) return true;
+  if (allInitials.length >= acr.length && matchesSubseq(allInitials)) return true;
+  return false;
+}
+
 function addPredatoryVariant(set, rawNorm) {
   if (!rawNorm) return;
   set.add(rawNorm);
@@ -123,8 +153,15 @@ function addPredatoryVariant(set, rawNorm) {
     if (singNoThe) set.add(singNoThe);
   }
   const base = withoutThe || rawNorm;
-  const withoutLegal = base.replace(/\s+(?:llc|inc|ltd|pvt\s+ltd|limited|corp|corporation|co|gmbh|sdn\s+bhd)$/i, '').trim();
-  if (withoutLegal && withoutLegal !== base && withoutLegal.length >= 10 && withoutLegal.includes(' ')) {
+  const withoutLegal = base
+    .replace(/\s+(?:media\s+s\s+a|media\s+sa|pvt\s+ltd|sdn\s+bhd|llc|inc|ltd|limited|corp|corporation|co|gmbh|plc|ag|b\s+v|bv|s\s+a|sa)$/i, '')
+    .trim();
+  if (
+    withoutLegal &&
+    withoutLegal !== base &&
+    ((withoutLegal.length >= 10 && withoutLegal.includes(' ')) ||
+      (withoutLegal.length >= 6 && !PREDATORY_ACRONYM_STOPWORDS.has(withoutLegal)))
+  ) {
     set.add(withoutLegal);
     const singLegal = singularizeAcademicTitle(withoutLegal);
     if (singLegal) set.add(singLegal);
@@ -170,45 +207,73 @@ function getCleanPredatoryVariants(text) {
     addPredatoryVariant(res, noParensNorm);
   }
 
-  // Handle unparenthesized leading or trailing acronyms ONLY alongside a multi-word title
-  // (e.g. "CAJMTCS - Central Asian Journal...", "CAJMTCS Central Asian Journal...", "Central Asian Journal..., CAJMTCS")
-  const leadAcr = noParens.match(/^([A-Z][A-Z0-9.\-]{2,15})(?:[\s,:;|–—\-\/]+)(.{10,})$/);
-  if (leadAcr && isLikelyAcronymToken(leadAcr[1])) {
-    const restNorm = normalizePredatoryText(leadAcr[2]);
-    if (restNorm.length >= 10 && restNorm.includes(' ') && !PREDATORY_ACRONYM_STOPWORDS.has(restNorm)) {
-      addAcronymVariant(res, leadAcr[1]);
-      addPredatoryVariant(res, restNorm);
+  // Only inspect unparenthesized leading/trailing acronyms when the title is mixed-case
+  // (NEVER shred ALL-CAPS titles like "IEEE TRANSACTIONS ON COMPUTERS" or "KUFA JOURNAL OF ENGINEERING")
+  const hasLowerCase = /[a-z]/.test(noParens);
+  if (hasLowerCase) {
+    // 1. Explicitly punctuated acronyms (e.g. "CAJMTCS - Central Asian Journal...", "Central Asian Journal..., CAJMTCS")
+    const leadPunct = noParens.match(/^([A-Z][A-Z0-9.\-]{2,15})\s*[,:;|–—\-\/]\s*(.{10,})$/);
+    if (leadPunct && /[a-z]/.test(leadPunct[2]) && isLikelyAcronymToken(leadPunct[1])) {
+      const restNorm = normalizePredatoryText(leadPunct[2]);
+      if (restNorm.length >= 10 && restNorm.includes(' ') && !PREDATORY_ACRONYM_STOPWORDS.has(restNorm)) {
+        addAcronymVariant(res, leadPunct[1]);
+        addPredatoryVariant(res, restNorm);
+      }
     }
-  }
-  const trailAcr = noParens.match(/^(.{10,}?)(?:[\s,:;|–—\-\/]+)([A-Z][A-Z0-9.\-]{2,15})$/);
-  if (trailAcr && isLikelyAcronymToken(trailAcr[2])) {
-    const restNorm = normalizePredatoryText(trailAcr[1]);
-    if (restNorm.length >= 10 && restNorm.includes(' ') && !PREDATORY_ACRONYM_STOPWORDS.has(restNorm)) {
-      addAcronymVariant(res, trailAcr[2]);
-      addPredatoryVariant(res, restNorm);
+    const trailPunct = noParens.match(/^(.{10,}?)\s*[,:;|–—\-\/]\s*([A-Z][A-Z0-9.\-]{2,15})$/);
+    if (trailPunct && /[a-z]/.test(trailPunct[1]) && isLikelyAcronymToken(trailPunct[2])) {
+      const restNorm = normalizePredatoryText(trailPunct[1]);
+      if (restNorm.length >= 10 && restNorm.includes(' ') && !PREDATORY_ACRONYM_STOPWORDS.has(restNorm)) {
+        addAcronymVariant(res, trailPunct[2]);
+        addPredatoryVariant(res, restNorm);
+      }
+    }
+
+    // 2. Space-only unparenthesized acronyms ONLY when verified as a true initialism of the full title
+    // (matches "CAJMTCS Central Asian Journal of Mathematical Theory and Computer Science",
+    //  but NEVER strips brand prefixes like "IOSR Journal of Engineering" or "SAR Journal of Medicine")
+    const leadSpace = noParens.match(/^([A-Z][A-Z0-9.\-]{3,15})\s+(.{12,})$/);
+    if (leadSpace && /[a-z]/.test(leadSpace[2]) && isLikelyAcronymToken(leadSpace[1]) && isTitleInitialism(leadSpace[1], leadSpace[2])) {
+      const restNorm = normalizePredatoryText(leadSpace[2]);
+      if (restNorm.length >= 12 && restNorm.includes(' ') && !PREDATORY_ACRONYM_STOPWORDS.has(restNorm)) {
+        addAcronymVariant(res, leadSpace[1]);
+        addPredatoryVariant(res, restNorm);
+      }
+    }
+    const trailSpace = noParens.match(/^(.{12,}?)\s+([A-Z][A-Z0-9.\-]{3,15})$/);
+    if (trailSpace && /[a-z]/.test(trailSpace[1]) && isLikelyAcronymToken(trailSpace[2]) && isTitleInitialism(trailSpace[2], trailSpace[1])) {
+      const restNorm = normalizePredatoryText(trailSpace[1]);
+      if (restNorm.length >= 12 && restNorm.includes(' ') && !PREDATORY_ACRONYM_STOPWORDS.has(restNorm)) {
+        addAcronymVariant(res, trailSpace[2]);
+        addPredatoryVariant(res, restNorm);
+      }
     }
   }
 
   // Split bilingual/multi-part titles on major delimiters
   const parts = noParens.split(/(?:\s+[-–—]\s+|[\/–—:|;])/);
+  const isMultiPart = parts.length > 1;
   for (let p of parts) {
     const rawPart = p.trim();
     if (!rawPart) continue;
-    if (isLikelyAcronymToken(rawPart)) {
+    if (hasLowerCase && isLikelyAcronymToken(rawPart)) {
       addAcronymVariant(res, rawPart);
       continue;
     }
-    const commaAcr = rawPart.match(/^(.{10,}),\s*([A-Z][A-Z0-9.\-]{2,15})\s*$/);
-    if (commaAcr && isLikelyAcronymToken(commaAcr[2])) {
+    const commaAcr = hasLowerCase ? rawPart.match(/^(.{10,}),\s*([A-Z][A-Z0-9.\-]{2,15})\s*$/) : null;
+    if (commaAcr && /[a-z]/.test(commaAcr[1]) && isLikelyAcronymToken(commaAcr[2])) {
       addAcronymVariant(res, commaAcr[2]);
       p = commaAcr[1].trim();
-    } else {
+    } else if (hasLowerCase && /[a-z]/.test(rawPart)) {
       p = rawPart.replace(/,\s*[A-Z0-9]{2,}\s*$/, '').trim();
+    } else {
+      p = rawPart;
     }
     const pNorm = normalizePredatoryText(p);
-    if (pNorm && pNorm.length >= 4 && !PREDATORY_ACRONYM_STOPWORDS.has(pNorm)) {
-      addPredatoryVariant(res, pNorm);
-    }
+    if (!pNorm || pNorm.length < 4 || PREDATORY_ACRONYM_STOPWORDS.has(pNorm)) continue;
+    // Never extract a lone single word from a multi-part title (prevents ": Medicine" or "- Engineering" false positives)
+    if (isMultiPart && !pNorm.includes(' ')) continue;
+    addPredatoryVariant(res, pNorm);
   }
 
   return Array.from(res);
@@ -369,23 +434,23 @@ function checkPredatoryStatus(query) {
     const rawOvr = ovrIdx.raw;
     const hitMohesr = findInNameArray(rawOvr.mohesr?.added, qVariants);
     if (hitMohesr) {
-      return { isPredatory: true, name: hitMohesr, sourceName: PREDATORY_VERIFICATION_SOURCES[2].name, sourceUrl: PREDATORY_VERIFICATION_SOURCES[2].url, matchType: 'قوائم وزارة التعليم العالي ' };
+      return { isPredatory: true, isAdminAdded: true, name: hitMohesr, sourceName: PREDATORY_VERIFICATION_SOURCES[2].name, sourceUrl: PREDATORY_VERIFICATION_SOURCES[2].url, matchType: 'قوائم وزارة التعليم العالي ' };
     }
     const hitPredJ = findInNameArray(rawOvr.predatory?.addedJournals, qVariants);
     if (hitPredJ) {
-      return { isPredatory: true, name: hitPredJ, sourceName: 'قائمة المجلات المفترسة المحدثة (Predatory Journals)', sourceUrl: 'https://www.predatoryjournals.org/the-list/journals', matchType: 'قوائم محدثة ' };
+      return { isPredatory: true, isAdminAdded: true, name: hitPredJ, sourceName: 'قائمة المجلات المفترسة المحدثة (Predatory Journals)', sourceUrl: 'https://www.predatoryjournals.org/the-list/journals', matchType: 'قوائم محدثة ' };
     }
     const hitPredP = findInNameArray(rawOvr.predatory?.addedPublishers, qVariants);
     if (hitPredP) {
-      return { isPredatory: true, name: hitPredP, sourceName: 'قائمة دور النشر المفترسة المحدثة (Predatory Publishers)', sourceUrl: 'https://www.predatoryjournals.org/the-list/publishers', matchType: 'قوائم محدثة ' };
+      return { isPredatory: true, isAdminAdded: true, name: hitPredP, sourceName: 'قائمة دور النشر المفترسة المحدثة (Predatory Publishers)', sourceUrl: 'https://www.predatoryjournals.org/the-list/publishers', matchType: 'قوائم محدثة ' };
     }
     const hitBeallP = findInNameArray(rawOvr.beall?.addedPublishers, qVariants);
     if (hitBeallP) {
-      return { isPredatory: true, name: hitBeallP, sourceName: PREDATORY_VERIFICATION_SOURCES[3].name, sourceUrl: PREDATORY_VERIFICATION_SOURCES[3].url, matchType: 'قوائم محدثة ' };
+      return { isPredatory: true, isAdminAdded: true, name: hitBeallP, sourceName: PREDATORY_VERIFICATION_SOURCES[3].name, sourceUrl: PREDATORY_VERIFICATION_SOURCES[3].url, matchType: 'قوائم محدثة ' };
     }
     const hitBeallJ = findInNameArray(rawOvr.beall?.addedJournals, qVariants);
     if (hitBeallJ) {
-      return { isPredatory: true, name: hitBeallJ, sourceName: PREDATORY_VERIFICATION_SOURCES[4].name, sourceUrl: PREDATORY_VERIFICATION_SOURCES[4].url, matchType: 'قوائم محدثة ' };
+      return { isPredatory: true, isAdminAdded: true, name: hitBeallJ, sourceName: PREDATORY_VERIFICATION_SOURCES[4].name, sourceUrl: PREDATORY_VERIFICATION_SOURCES[4].url, matchType: 'قوائم محدثة ' };
     }
   }
 

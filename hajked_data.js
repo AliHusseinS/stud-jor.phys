@@ -624,24 +624,46 @@ const HAJKED_JOURNALS = [
     if (list.length === 0) return [];
     ensureIndex();
 
-    const matchedIds = new Set();
+    const issnMatchedIds = new Set();
+    const inputIssns = [];
+    const inputIssnSet = new Set();
 
     const rawIssns = Array.isArray(input.issns) ? input.issns : [];
     for (let i = 0; i < rawIssns.length; i++) {
       const code = normIssn(rawIssns[i]);
-      if (!code) continue;
+      if (!code || inputIssnSet.has(code)) continue;
+      inputIssnSet.add(code);
+      inputIssns.push(code);
       const hits = _issnIndex.get(code);
-      if (hits) for (let j = 0; j < hits.length; j++) matchedIds.add(hits[j]);
+      if (hits) for (let j = 0; j < hits.length; j++) issnMatchedIds.add(hits[j]);
     }
 
+    const matchedIds = new Set(issnMatchedIds);
     const rawTitles = Array.isArray(input.titles) ? input.titles : [input.query, input.title];
     for (let i = 0; i < rawTitles.length; i++) {
       const t = String(rawTitles[i] || "").trim();
       if (t.length < 4 || normIssn(t)) continue;
       const vars = getTitleVariants(t);
       for (let j = 0; j < vars.length; j++) {
-        const hits = _titleIndex.get(vars[j]);
-        if (hits) for (let k = 0; k < hits.length; k++) matchedIds.add(hits[k]);
+        const tv = vars[j];
+        const hits = _titleIndex.get(tv);
+        if (!hits) continue;
+        const isSingleWord = !tv.includes(" ");
+        for (let k = 0; k < hits.length; k++) {
+          const idx = hits[k];
+          if (matchedIds.has(idx)) continue;
+          if (inputIssns.length > 0) {
+            const row = list[idx];
+            const rowIssns = row ? Array.from(new Set([...extractIssns(row[2]), ...extractIssns(row[4])])) : [];
+            if (rowIssns.length > 0) {
+              const overlaps = rowIssns.some(code => inputIssnSet.has(code));
+              if (!overlaps && (isSingleWord || inputIssns.length >= 2 || rowIssns.length >= 2)) {
+                continue;
+              }
+            }
+          }
+          matchedIds.add(idx);
+        }
       }
     }
 
