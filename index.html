@@ -20,7 +20,7 @@
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" referrerpolicy="no-referrer"></noscript>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js" integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
 
-  <link rel="stylesheet" href="styles.css?v=20270102a">
+  <link rel="stylesheet" href="styles.css?v=20270102b">
   <script src="app-config.js?v=20261230e"></script>
   <script src="iasj_data.js?v=202701011049" defer></script>
   <script src="exempt_data.js?v=20261230b" defer></script>
@@ -102,31 +102,9 @@
       </div>
     </section>
 
-    <section id="checking-loader-section" class="hidden glass-card rounded-3xl border border-slate-200 p-8 sm:p-10 text-center space-y-3">
-      <div class="flex items-center justify-center mx-auto" aria-hidden="true">
-        <svg class="w-32 h-16 sm:w-36 sm:h-[72px] overflow-visible" viewBox="0 0 180 84" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="infGrad" x1="18" y1="42" x2="162" y2="42" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#082f49"/>
-              <stop offset="50%" stop-color="#0284c7"/>
-              <stop offset="100%" stop-color="#38bdf8"/>
-            </linearGradient>
-            <filter id="infBlur" x="-25%" y="-35%" width="150%" height="170%">
-              <feGaussianBlur stdDeviation="4.5"/>
-            </filter>
-          </defs>
-          <path d="M 90 42 C 72 14, 24 14, 24 42 C 24 70, 72 70, 90 42 C 108 14, 156 14, 156 42 C 156 70, 108 70, 90 42 Z"
-                stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <path class="inf-loader-glow" pathLength="100"
-                d="M 90 42 C 72 14, 24 14, 24 42 C 24 70, 72 70, 90 42 C 108 14, 156 14, 156 42 C 156 70, 108 70, 90 42 Z"
-                stroke="url(#infGrad)" stroke-opacity="0.45" stroke-width="11" stroke-linecap="round" stroke-dasharray="28 72" filter="url(#infBlur)"/>
-          <path class="inf-loader-beam" pathLength="100"
-                d="M 90 42 C 72 14, 24 14, 24 42 C 24 70, 72 70, 90 42 C 108 14, 156 14, 156 42 C 156 70, 108 70, 90 42 Z"
-                stroke="url(#infGrad)" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="25 75"/>
-          <path class="inf-loader-spark" pathLength="100"
-                d="M 90 42 C 72 14, 24 14, 24 42 C 24 70, 72 70, 90 42 C 108 14, 156 14, 156 42 C 156 70, 108 70, 90 42 Z"
-                stroke="#e0f2fe" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 96"/>
-        </svg>
+    <section id="checking-loader-section" class="hidden glass-card rounded-3xl border border-slate-200 p-8 sm:p-10 text-center space-y-4">
+      <div class="inline-flex items-center justify-center rounded-2xl bg-black overflow-hidden shadow-lg border border-slate-800/40 mx-auto">
+        <img src="loading.webp?v=20270102b" alt="جاري الفحص" width="260" height="104" decoding="async" class="w-44 sm:w-52 h-auto block select-none pointer-events-none">
       </div>
       <div>
         <h3 class="text-base sm:text-lg font-extrabold text-primary-900">يتم الفحص...</h3>
